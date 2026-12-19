@@ -37,6 +37,8 @@
   .stat { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 12px; padding: 14px; }
   .stat .n { font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
   .stat .l { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .stat { position: relative; }
+  .stat .view { position: absolute; top: 12px; right: 14px; color: var(--accent-dark); font-size: 14px; font-weight: 700; text-decoration: none; }
   .stat.warn { border-top-color: var(--bad); background: var(--bad-bg); }
   .stat.warn .n { color: var(--bad); }
 
@@ -123,6 +125,11 @@
 <div class="wrap">
 
   <div id="setup"></div>
+
+  <div class="grid" id="wf">
+    <div class="stat"><a class="view" href="/saved-products.html">View ›</a><div class="n">—</div><div class="l">Products saved</div></div>
+    <div class="stat"><a class="view" href="/saved-videos.html">View ›</a><div class="n">—</div><div class="l">Videos saved</div></div>
+  </div>
 
   <div class="grid" id="stats"></div>
 

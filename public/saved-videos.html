@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videos saved</title>
+<style>
+  :root { --bg:#EFF6F4; --card:#FFFFFF; --ink:#10231F; --muted:#5A716B; --line:#DCE8E4; --bar:#0D3D38; --accent-dark:#0A7A6B; --lime:#B8F26B; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; -webkit-text-size-adjust: 100%; }
+  header { position: sticky; top: 0; z-index: 10; background: var(--bar); color: #fff; display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  h1 { margin: 0; flex: 1; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+  .back { width: 46px; height: 46px; display: grid; place-items: center; background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; text-decoration: none; }
+  .back:active { background: rgba(255,255,255,.25); }
+  .back:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 18px 16px 56px; }
+  .sub { margin: 0 0 16px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/dashboard" aria-label="Back to dashboard">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+  </a>
+  <h1>Videos saved</h1>
+</header>
+<div class="wrap">
+  <p class="sub">Videos you saved.</p>
+  <div class="card">No saved videos yet.</div>
+</div>
+</body>
+</html>
