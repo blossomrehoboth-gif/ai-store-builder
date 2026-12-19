@@ -67,6 +67,8 @@ form.addEventListener("submit", (e) => {
 startOverBtn.addEventListener("click", () => {
   localStorage.removeItem("lastStoreDraft");
   currentStore = null;
+  const sFrame = document.getElementById("template-iframe");
+  if (sFrame) sFrame.srcdoc = "";
   productInput.value = "";
   aliLinkInput.value = "";
   storeNameInput.value = "";
@@ -685,6 +687,11 @@ if (geminiBtn) {
         products: [{ name: p0.name, price: p0.price, image: p0.cjImage || p0.aliImage || "" }],
       };
       geminiSeed += 1;
+      geminiStatus.textContent =
+        "Sending to Gemini: store = " + (concept.storeName || "(none)") +
+        " | product = " + (p0.name || "(none)") +
+        " | price = " + (p0.price || "(none)") +
+        ". Making the design, this can take up to a minute...";
       const res = await fetch("/api/gemini-design", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -693,8 +700,10 @@ if (geminiBtn) {
       const data = await res.json();
       if (!res.ok || data.error || !data.html) throw new Error(data.error || "No design came back.");
       document.getElementById("template-iframe").srcdoc = data.html;
-      geminiStatus.textContent = "Gemini design is showing. Tap again for a new one.";
+      geminiStatus.textContent = "Gemini design is showing. Sent: store = " + (concept.storeName || "(none)") +
+        " | product = " + (p0.name || "(none)") + " | price = " + (p0.price || "(none)") + ". Tap again for a new one.";
     } catch (err) {
+      document.getElementById("template-iframe").srcdoc = "";
       geminiStatus.textContent = "Could not get the design: " + err.message;
     } finally {
       geminiBtn.disabled = false;
