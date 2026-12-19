@@ -236,9 +236,11 @@ async function generateStore() {
 }
 
 function setLoadingUI(isLoading) {
-  generateBtn.disabled = isLoading || !productInput.value.trim();
-  generateIcon.textContent = isLoading ? "" : "✦";
-  generateLabel.textContent = isLoading ? "Building your store" : "Generate store";
+  if (generateBtn) {
+    generateBtn.disabled = isLoading || !productInput.value.trim();
+    generateIcon.textContent = isLoading ? "" : "✦";
+    generateLabel.textContent = isLoading ? "Building your store" : "Generate store";
+  }
 
   if (isLoading) {
     emptyState.hidden = true;
@@ -253,7 +255,7 @@ function setLoadingUI(isLoading) {
 }
 
 productInput.addEventListener("input", () => {
-  generateBtn.disabled = !productInput.value.trim();
+  if (generateBtn) generateBtn.disabled = !productInput.value.trim();
 });
 
 function setHeroImage(url) {
