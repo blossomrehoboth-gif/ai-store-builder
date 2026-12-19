@@ -663,7 +663,7 @@ async function fromWinnerFinder(pathAndQuery, res) {
     res.status(502).json({ error: 'Could not reach Winner Finder. Wait a minute and try again.' });
   }
 }
-app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/winners', res));
+app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/trending', res)); // the Winner Finder website uses Top Picks (trending), so the Builder button uses it too
 app.get('/api/research', (req, res, next) => {
   const q = String(req.query.q || '').trim();
   if (!q) return next();
