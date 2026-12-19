@@ -21,7 +21,6 @@ try {
 } catch (e) {
   console.error('retention.js could not start (the app keeps running):', e);
 }
-const { renderTemplate } = require('./templater');
 const db = require('./db');
 const auth = require('./auth');
 const { requireUser, requireCjKey } = auth;
@@ -995,21 +994,6 @@ app.get('/api/publish-existing', requireUser, async (req, res) => {
 });
 // ---------- end publish ----------
 
-// ---------- Template-based page rendering (35 design library) ----------
-app.post('/api/render-template', requireUser, (req, res) => {
-  try {
-    const { storeName, tagline, accentColor, products, templateChoice } = req.body;
-    if (!storeName || !Array.isArray(products) || products.length === 0) {
-      return res.status(400).json({ error: 'Missing store name or products.' });
-    }
-    const result = renderTemplate(storeName, tagline, accentColor, products, templateChoice);
-    res.json(result);
-  } catch (err) {
-    console.error('Template render error:', err);
-    res.status(500).json({ error: 'Could not render a template.' });
-  }
-});
-// ---------- end template-based page rendering ----------
 
 // ---------- Gemini store design (comes from the Winner Finder site) ----------
 app.post('/api/gemini-design', requireUser, async (req, res) => {
