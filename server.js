@@ -1011,6 +1011,57 @@ app.post('/api/render-template', requireUser, (req, res) => {
 });
 // ---------- end template-based page rendering ----------
 
+// ---------- Gemini store design (comes from the Winner Finder site) ----------
+app.post('/api/gemini-design', requireUser, async (req, res) => {
+  try {
+    const key = process.env.DESIGN_API_KEY || '';
+    if (!key) return res.status(500).json({ error: 'Server is missing DESIGN_API_KEY.' });
+    const base = (process.env.DESIGN_API_URL || 'https://winner-product.onrender.com').replace(/\/+$/, '');
+    const c = (req.body && req.body.concept) || {};
+    const p0 = (Array.isArray(c.products) && c.products[0]) || {};
+    const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
+    const priceNum = parseFloat(String(p0.price || '').replace(/[^0-9.]/g, ''));
+    const payload = {
+      store: c.storeName, tagline: c.tagline, title: p0.name || c.heroHeadline,
+      price: priceNum > 0 ? priceNum : 0,
+      image: typeof p0.image === 'string' ? p0.image : '',
+      buttonText: 'Buy now',
+      seed: parseInt((req.body && req.body.seed), 10) || Math.floor(Math.random() * 900),
+      page: {
+        headline: c.heroHeadline, subheadline: c.brandStory,
+        benefits: arr(c.featureChecklist, 4).map((x) => ({ title: String(x), text: '' })),
+        steps: arr(c.usageSteps, 4).map((x) => ({ title: x && x.title, text: x && x.detail })),
+        specs: [],
+        compare: arr(c.comparisonTable, 5).map((x) => ({ feature: x && x.category, others: false })),
+        faq: arr(c.faq, 4).map((x) => ({ q: x && x.question, a: x && x.answer })),
+        closingTitle: c.tagline, closingText: ''
+      }
+      // no reviews on purpose: the design shows "Not enough reviews yet"
+    };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 120000);
+    let r;
+    try {
+      r = await fetch(base + '/api/store-design-html', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-design-key': key },
+        body: JSON.stringify(payload),
+        signal: ctl.signal
+      });
+    } finally { clearTimeout(timer); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.html) {
+      console.error('gemini-design failed:', r.status, data && data.error);
+      return res.status(502).json({ error: (data && data.error) || 'The design server is busy. Try again in a minute.' });
+    }
+    res.json({ html: data.html });
+  } catch (err) {
+    console.error('gemini-design error:', err && err.message ? err.message : err);
+    res.status(500).json({ error: 'Could not get the design. Please try again.' });
+  }
+});
+// ---------- end Gemini store design ----------
+
 
 // Create the database tables (if they don't exist yet) before accepting traffic.
 db.initDb()
