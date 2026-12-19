@@ -683,4 +683,37 @@ publishBtn.addEventListener("click", async () => {
   }
 });
 
+// ---- Gemini design (comes from the Winner Finder site, preview only) ----
+let geminiSeed = 0;
+const geminiBtn = document.getElementById("gemini-design-btn");
+const geminiStatus = document.getElementById("gemini-design-status");
+if (geminiBtn) {
+  geminiBtn.addEventListener("click", async () => {
+    if (!currentStore) return;
+    geminiBtn.disabled = true;
+    geminiStatus.textContent = "Making the Gemini design. This can take up to a minute...";
+    try {
+      const p0 = (currentStore.products || [])[0] || {};
+      const concept = {
+        ...currentStore,
+        products: [{ name: p0.name, price: p0.price, image: p0.cjImage || p0.aliImage || "" }],
+      };
+      geminiSeed += 1;
+      const res = await fetch("/api/gemini-design", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ concept, seed: geminiSeed }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error || !data.html) throw new Error(data.error || "No design came back.");
+      document.getElementById("template-iframe").srcdoc = data.html;
+      geminiStatus.textContent = "Gemini design is showing. Tap again for a new one.";
+    } catch (err) {
+      geminiStatus.textContent = "Could not get the design: " + err.message;
+    } finally {
+      geminiBtn.disabled = false;
+    }
+  });
+}
+
 restoreDraft();
