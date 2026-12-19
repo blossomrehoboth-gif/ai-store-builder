@@ -1036,7 +1036,7 @@ app.post('/api/gemini-design', requireUser, async (req, res) => {
     const data = await r.json().catch(() => ({}));
     if (!r.ok || !data.html) {
       console.error('gemini-design failed:', r.status, data && data.error);
-      return res.status(502).json({ error: (data && data.error) || 'The design server is busy. Try again in a minute.' });
+      return res.status(502).json({ error: ((data && data.error) || 'The design server is busy. Try again in a minute.') + ' (code ' + r.status + ')' });
     }
     res.json({ html: data.html });
   } catch (err) {
