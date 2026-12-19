@@ -315,29 +315,14 @@ async function showTemplatePreview(store, perProduct) {
     };
   });
 
-  async function fetchAndShow(preferredFile) {
-    const res = await fetch("/api/render-template", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        storeName: store.storeName,
-        tagline: store.tagline,
-        accentColor: store.accentColor,
-        products,
-        templateChoice: preferredFile,
-      }),
-    });
-    const result = await res.json();
-    if (!res.ok || result.error) {
-      errorMsg.textContent = "Couldn't render the store design. Try generating again.";
-      errorMsg.hidden = false;
-      return;
-    }
-    const iframe = document.getElementById("template-iframe");
-    iframe.srcdoc = result.html;
-    store.__templateFile = result.templateFile;
+  function showStore() {
+    document.getElementById("template-iframe").srcdoc = "";
     document.getElementById("template-preview").hidden = false;
     document.getElementById("publish-box").hidden = false;
+    const reroll = document.getElementById("reroll-template-btn");
+    if (reroll) reroll.hidden = true;
+    const gs = document.getElementById("gemini-design-status");
+    if (gs) gs.textContent = "Your store is ready. Tap Gemini design to see it.";
     if (store.sampleOnly) {
       publishBtn.disabled = true;
       publishStatus.textContent = "Sample preview only. These are placeholder products, so they can't be published yet.";
@@ -347,14 +332,9 @@ async function showTemplatePreview(store, perProduct) {
     currentStore = store;
     postActions.hidden = false;
     saveDraft(store, [], perProduct);
-    localStorage.setItem("lastTemplateProducts", JSON.stringify(products));
   }
 
-  await fetchAndShow(null); // always random, ignore Groq's pick
-
-  document.getElementById("reroll-template-btn").onclick = () => {
-    fetchAndShow(null); // null = pick a new random one, ignore Groq's original pick
-  };
+  showStore();
 }
 
 function showLayoutChooser(store, heroImages, perProduct) {
