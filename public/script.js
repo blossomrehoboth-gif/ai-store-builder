@@ -716,4 +716,14 @@ if (geminiBtn) {
   });
 }
 
+// One-time clean up: delete the old saved store (the AliExpress link one).
+// New stores are still saved as normal.
+try {
+  if (!localStorage.getItem("oldDraftCleared1")) {
+    localStorage.removeItem("lastStoreDraft");
+    localStorage.removeItem("lastTemplateProducts");
+    localStorage.setItem("oldDraftCleared1", "1");
+  }
+} catch (e) {}
+
 restoreDraft();
