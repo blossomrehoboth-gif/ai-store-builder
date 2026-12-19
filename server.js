@@ -654,7 +654,7 @@ async function fromWinnerFinder(pathAndQuery, res) {
     let j = null;
     try { j = await r.json(); } catch (e) { j = null; }
     if (!r.ok || !j) {
-      return res.status(502).json({ error: (j && j.error) || ('Winner Finder did not answer (code ' + r.status + ').') });
+      return res.status(502).json({ error: (j && j.error) ? ('Winner Finder says: ' + j.error + ' (code ' + r.status + ')') : ('Winner Finder did not answer (code ' + r.status + ').') });
     }
     res.json(j);
   } catch (e) {
