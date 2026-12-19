@@ -647,6 +647,7 @@ const WINNER_FINDER_URL = (process.env.WINNER_FINDER_URL || 'https://winner-prod
 async function fromWinnerFinder(pathAndQuery, res) {
   try {
     const headers = {};
+    if (process.env.DESIGN_API_KEY) headers['x-design-key'] = process.env.DESIGN_API_KEY;
     if (process.env.WINNER_FINDER_PASSWORD) {
       headers.Authorization = 'Basic ' + Buffer.from('user:' + process.env.WINNER_FINDER_PASSWORD).toString('base64');
     }
