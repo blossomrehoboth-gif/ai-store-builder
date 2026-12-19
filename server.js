@@ -639,6 +639,35 @@ try {
 // Product research / winner finder. These routes had no login check of their own,
 // so only logged-in users may use them.
 app.use('/api/research', requireUser);
+
+// Winners and keyword search come from the Winner Finder website.
+// Winner Finder uses AliExpress, so it does not have the CJ IP problem.
+// These two routes are placed BEFORE research.js so they are used first.
+const WINNER_FINDER_URL = (process.env.WINNER_FINDER_URL || 'https://winner-product.onrender.com').replace(/\/+$/, '');
+async function fromWinnerFinder(pathAndQuery, res) {
+  try {
+    const headers = {};
+    if (process.env.WINNER_FINDER_PASSWORD) {
+      headers.Authorization = 'Basic ' + Buffer.from('user:' + process.env.WINNER_FINDER_PASSWORD).toString('base64');
+    }
+    const r = await fetch(WINNER_FINDER_URL + pathAndQuery, { headers, signal: AbortSignal.timeout(100000) });
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (!r.ok || !j) {
+      return res.status(502).json({ error: (j && j.error) || ('Winner Finder did not answer (code ' + r.status + ').') });
+    }
+    res.json(j);
+  } catch (e) {
+    console.error('winner finder call failed:', e.message || e);
+    res.status(502).json({ error: 'Could not reach Winner Finder. Wait a minute and try again.' });
+  }
+}
+app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/winners', res));
+app.get('/api/research', (req, res, next) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return next();
+  fromWinnerFinder('/api/research?q=' + encodeURIComponent(q), res);
+});
 try {
   require('./research')(app);
 } catch (e) {
