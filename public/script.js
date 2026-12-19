@@ -243,6 +243,12 @@ function setLoadingUI(isLoading) {
   }
 
   if (isLoading) {
+    // Clear the old store completely, so it can never show while a new one is made.
+    currentStore = null;
+    const oldFrame = document.getElementById("template-iframe");
+    if (oldFrame) oldFrame.srcdoc = "";
+    const gStatus = document.getElementById("gemini-design-status");
+    if (gStatus) gStatus.textContent = "";
     emptyState.hidden = true;
     storePreview.hidden = true;
     document.getElementById("layout-chooser").hidden = true;
