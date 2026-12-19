@@ -9,7 +9,6 @@ const generateIcon = document.getElementById("generate-icon");
 const generateLabel = document.getElementById("generate-label");
 const errorMsg = document.getElementById("error-msg");
 const postActions = document.getElementById("post-actions");
-const regenerateBtn = document.getElementById("regenerate-btn");
 const startOverBtn = document.getElementById("start-over-btn");
 
 const emptyState = document.getElementById("empty-state");
@@ -64,7 +63,6 @@ form.addEventListener("submit", (e) => {
   generateStore();
 });
 
-regenerateBtn.addEventListener("click", generateStore);
 
 startOverBtn.addEventListener("click", () => {
   localStorage.removeItem("lastStoreDraft");
