@@ -676,6 +676,18 @@ app.get('/api/research/winning', (req, res) => {
   });
   fromWinnerFinder('/api/research/winning?' + qs, res);
 });
+// Winner video research: YouTube viral videos, Identify product and Positive comments come from Winner Finder (same secret key).
+app.get('/api/research/youtube-viral', (req, res) => fromWinnerFinder('/api/research/youtube-viral', res));
+app.get('/api/research/identify', (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return res.status(400).json({ error: 'Bad video id.' });
+  fromWinnerFinder('/api/research/identify?id=' + encodeURIComponent(id), res);
+});
+app.get('/api/research/video-comments', (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return res.status(400).json({ error: 'Bad video id.' });
+  fromWinnerFinder('/api/research/video-comments?id=' + encodeURIComponent(id), res);
+});
 app.get('/api/research/winners/:season', (req, res) => {
   const season = String(req.params.season || '').toLowerCase();
   if (!/^[a-z]+$/.test(season)) return res.status(400).json({ error: 'Unknown season.' });
