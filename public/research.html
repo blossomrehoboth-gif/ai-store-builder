@@ -43,13 +43,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 
 function render(j, label) {
   if (!j.results || !j.results.length) {
-    $('status').textContent = 'No products found. Try again or another keyword.';
+    $('status').textContent = (j && j.message) ? j.message : 'No products found. Try again or another keyword.';
     return;
   }
   $('status').textContent = j.results.length + ' ' + label + ', best first';
   $('out').innerHTML = j.results.map((p) => {
     const cls = p.score >= 70 ? 'hi' : p.score >= 45 ? 'mid' : 'lo';
-    const img = /^https?:\/\//.test(p.image || '') ? esc(p.image) : '';
+    const rawImg = String(p.image || '');
+    const fixedImg = rawImg.indexOf('//') === 0 ? 'https:' + rawImg : rawImg; // AliExpress sometimes sends //link
+    const img = /^https?:\/\//.test(fixedImg) ? esc(fixedImg) : '';
     return `<div class="card">
       <img src="${img}" alt="" loading="lazy">
       <div>
