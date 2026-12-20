@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winning Products</title>
+<style>
+  :root{--bg:#0f1115;--panel:#181b22;--line:#2a2f3a;--text:#e8eaf0;--mute:#8b93a5;--accent:#2ecc71;--bad:#ff5c5c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding-bottom:70px}
+  h1{font-size:24px;margin:0;padding:16px 16px 8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 10px}
+  input[type=text]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:11px 12px;border-radius:10px;font-size:16px}
+  .btn{background:var(--accent);color:#06210f;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;font-size:15px}
+  .chip{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:20px;padding:9px 14px;cursor:pointer;font-size:14px;min-height:40px}
+  .chip.on{border-color:var(--accent);color:var(--accent)}
+  #status{padding:4px 16px 10px;color:var(--mute)}
+  #status.err{color:var(--bad)}
+  .grid{display:grid;gap:12px;padding:0 16px 24px}
+  .item{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .item img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#222;flex-shrink:0}
+  .pick{padding-top:2px}
+  .pick input{width:22px;height:22px}
+  .name{font-size:14px;line-height:1.35;margin-bottom:4px}
+  .meta{font-size:13px;color:var(--mute);margin-top:3px}
+  .badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:#232834;margin-right:6px;color:var(--text)}
+  .score{color:var(--accent);font-weight:700}
+  .cp{margin-top:8px}
+  .full{grid-column:1/-1}
+  .psc{margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#12161d}
+  .psc.hi{border-color:var(--accent)} .psc.mid{border-color:#f1c40f} .psc.lo{border-color:#e67e22} .psc.bad{border-color:var(--bad)}
+  .psc-n{font-size:22px;font-weight:800} .psc-n small{font-size:13px;color:var(--mute)}
+  .psc-t{font-weight:700}
+  .psc-bar{display:flex;gap:3px;margin:6px 0}
+  .psc-bar i{flex:1;height:6px;border-radius:3px;background:#2a2f3a}
+  .psc-bar i.on{background:var(--accent)}
+  .psc-r{margin:4px 0;font-size:13px}
+  .psc-f{font-size:12px;color:var(--mute)}
+  #pickbar{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border-top:1px solid var(--line);padding:10px 14px}
+</style>
+</head>
+<body>
+<h1>Winning Products</h1>
+<div class="row">
+  <button class="btn" id="top">Top Picks</button>
+</div>
+<div class="row" id="seasons">
+  <button class="chip" data-w="summer">Summer</button>
+  <button class="chip" data-w="winter">Winter</button>
+  <button class="chip" data-w="christmas">Christmas</button>
+  <button class="chip" data-w="halloween">Halloween</button>
+  <button class="chip" data-w="valentine">Valentine’s</button>
+  <button class="chip" data-w="backtoschool">Back to School</button>
+</div>
+<div class="row">
+  <input type="text" id="q" placeholder="Search a product keyword" enterkeyhint="search">
+  <button class="btn" id="go">Search</button>
+</div>
+<div class="row" id="copyRow" hidden><button class="btn" id="copyAll" style="flex:1">Copy products link</button></div>
+<div id="status"></div>
+<div class="grid" id="out"></div>
+<div id="pickbar"><span id="pickn">0 selected</span><button class="btn" id="pickcopy">Copy selected links</button></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const picked = new Map();
+let current = [];
+
+function fixImg(u) {
+  u = String(u || '');
+  if (u.indexOf('//') === 0) u = 'https:' + u;
+  return /^https?:\/\//.test(u) ? u : '';
+}
+function productUrl(p) {
+  const id = String(p.pid || '');
+  return id.indexOf('ali_') === 0
+    ? 'https://www.aliexpress.com/item/' + id.slice(4) + '.html'
+    : 'https://cjdropshipping.com/product/p-' + id + '.html';
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy') ? resolve() : reject(); } catch (e) { reject(e); }
+    document.body.removeChild(t);
+  });
+}
+function flash(btn, text, back) { btn.textContent = text; setTimeout(() => { btn.textContent = back; }, 1500); }
+
+// Pro score: only from real data (cost, orders sold, rating). Missing parts are listed, never guessed.
+function proLine(p) {
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const cost = Number(p.cost), sell = Number(p.suggestedPrice);
+  const sold = p.sold == null ? null : Number(p.sold);
+  const rating = p.rating == null ? null : Number(p.rating);
+  const got = []; let pts = 0, max = 0;
+  if (cost > 0 && sell > 0) {
+    const margin = (sell - cost - 4 - (sell * 0.029 + 0.3)) / sell;
+    const v = 20 * clamp((margin - 0.2) / 0.4);
+    pts += v; max += 20; got.push('profit ' + Math.round(v) + '/20');
+  }
+  if (sold != null && isFinite(sold)) {
+    const v = 20 * (sold >= 5000 ? 1 : sold >= 1000 ? 0.8 : sold >= 200 ? 0.6 : sold >= 50 ? 0.4 : sold >= 10 ? 0.2 : 0.06);
+    pts += v; max += 20; got.push('demand ' + Math.round(v) + '/20');
+  }
+  if (rating != null && isFinite(rating)) {
+    const v = 5 * (rating >= 4.7 ? 1 : rating >= 4.5 ? 0.8 : rating >= 4.2 ? 0.48 : rating >= 4.0 ? 0.24 : 0);
+    pts += v; max += 5; got.push('supplier ' + Math.round(v * 10) / 10 + '/5');
+  }
+  if (!max) return '<div class="meta">Pro score: not enough data</div>';
+  if (max < 40) return '<div class="meta">Pro score: not enough data · ' + got.join(' · ') + '</div><div class="meta">Only ' + max + ' of 100 points known, so no total score.</div>';
+  const sc = Math.round(pts / max * 100);
+  return '<div class="meta">Pro score <span class="score">' + sc + '/100</span> · ' + got.join(' · ') + '</div>' +
+    '<div class="meta">Based on ' + max + ' of 100 points. Selling price is assumed.</div>';
+}
+
+function psoCard(j) {
+  const s = j.score;
+  const why = j.reason ? '<p class="psc-r">' + esc(j.reason) + '</p>' : '';
+  const foot = '<div class="psc-f">AI opinion from the name only, not sales data.</div>';
+  if (s == null) return '<div class="psc"><div class="psc-t">Not enough to judge</div>' + (why || '<p class="psc-r">The name is too vague to tell what problem it solves.</p>') + foot + '</div>';
+  const tier = s >= 7 ? 'hi' : s >= 4 ? 'mid' : 'lo';
+  const label = s >= 7 ? 'Solves a real problem' : s >= 4 ? 'Solves part of a problem' : 'Weak problem solver';
+  let bar = ''; for (let i = 1; i <= 10; i++) bar += '<i' + (i <= s ? ' class="on"' : '') + '></i>';
+  return '<div class="psc ' + tier + '"><div class="psc-n">' + s + '<small>/10</small></div><div class="psc-t">' + label + '</div><div class="psc-bar">' + bar + '</div>' + why + foot + '</div>';
+}
+
+async function api(url) {
+  const r = await fetch(url);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
+  return j;
+}
+
+async function runPso(b) {
+  const out = b.parentNode.querySelector('.pso-out');
+  if (!out || b.disabled) return;
+  b.disabled = true;
+  out.innerHTML = '<div class="meta">Asking AI…</div>';
+  try {
+    const j = await api('/api/research/problem?name=' + encodeURIComponent(b.dataset.name));
+    out.innerHTML = psoCard(j);
+    b.dataset.done = '1';
+  } catch (err) {
+    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not check this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + ' Tap Problem-solving to try again.</p></div>';
+  }
+  b.disabled = false;
+}
+// Each card is checked when it scrolls into view, two at a time.
+const queue = []; let busy = 0;
+function pump() {
+  while (busy < 2 && queue.length) {
+    const b = queue.shift(); busy++;
+    runPso(b).finally(() => { busy--; pump(); });
+  }
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
+  es.forEach((en) => {
+    if (en.isIntersecting) { io.unobserve(en.target); if (!en.target.dataset.done && en.target.isConnected) queue.push(en.target); }
+  });
+  pump();
+}, { rootMargin: '200px' }) : null;
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (!t.closest) return;
+  const pso = t.closest('.pso');
+  if (pso) { runPso(pso); return; }
+  const cp = t.closest('.cp');
+  if (cp) { copyText(cp.dataset.url).then(() => flash(cp, 'Copied', 'Copy link')).catch(() => flash(cp, 'Copy failed', 'Copy link')); }
+});
+document.addEventListener('change', (e) => {
+  const c = e.target;
+  if (!c.classList || !c.classList.contains('pk')) return;
+  if (c.checked) picked.set(c.dataset.pid, c.dataset.url); else picked.delete(c.dataset.pid);
+  const n = picked.size;
+  $('pickn').textContent = n + ' selected';
+  $('pickbar').style.display = n ? 'flex' : 'none';
+});
+$('pickcopy').addEventListener('click', () => {
+  copyText(Array.from(picked.values()).join('\n')).then(() => flash($('pickcopy'), 'Copied', 'Copy selected links')).catch(() => flash($('pickcopy'), 'Copy failed', 'Copy selected links'));
+});
+$('copyAll').addEventListener('click', () => {
+  copyText(current.filter((p) => p.pid).map(productUrl).join('\n')).then(() => flash($('copyAll'), 'Copied', 'Copy products link')).catch(() => flash($('copyAll'), 'Copy failed', 'Copy products link'));
+});
+
+function card(p) {
+  const bits = [];
+  if (p.cost != null) bits.push('Cost $' + Number(p.cost).toFixed(2));
+  if (p.suggestedPrice) bits.push('Sell ~$' + Number(p.suggestedPrice).toFixed(2));
+  if (p.sold != null) bits.push(Number(p.sold).toLocaleString() + ' sold');
+  if (p.rating != null) bits.push('★ ' + p.rating);
+  const img = fixImg(p.image);
+  return '<div class="item">' +
+    (p.pid ? '<label class="pick"><input type="checkbox" class="pk" data-pid="' + esc(p.pid) + '" data-url="' + esc(productUrl(p)) + '"' + (picked.has(String(p.pid)) ? ' checked' : '') + '></label>' : '') +
+    (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '<img alt="">') +
+    '<div style="min-width:0;flex:1"><div class="name">' + esc(p.name) + '</div>' +
+    '<div class="meta"><span class="badge">' + esc((p.source || 'cj').toUpperCase()) + '</span>' +
+    (p.score != null ? 'Score <span class="score">' + esc(p.score) + '</span> · ' : '') + bits.join(' · ') + '</div>' +
+    proLine(p) +
+    '<div><button class="chip cp" type="button" data-url="' + esc(productUrl(p)) + '">Copy link</button> ' +
+    '<button class="chip pso" type="button" data-name="' + esc(p.name || '') + '">Problem-solving</button><div class="pso-out"></div></div>' +
+    '</div></div>';
+}
+
+function render(j, label) {
+  const list = (j && j.results) || [];
+  current = list;
+  $('status').className = '';
+  $('copyRow').hidden = !list.length;
+  if (!list.length) {
+    $('out').innerHTML = '';
+    $('status').textContent = (j && j.message) ? j.message : 'No products found. Try again or another keyword.';
+    return;
+  }
+  $('status').textContent = list.length + ' ' + label + ', best first';
+  $('out').innerHTML = list.map(card).join('');
+  if (io) $('out').querySelectorAll('.pso').forEach((b) => io.observe(b));
+}
+
+async function load(url, label, msg) {
+  $('status').className = '';
+  $('status').textContent = msg;
+  $('out').innerHTML = '';
+  $('copyRow').hidden = true;
+  try {
+    render(await api(url), label);
+  } catch (e) {
+    $('status').className = 'err';
+    $('status').textContent = 'Error: ' + e.message;
+  }
+}
+function setOn(el) {
+  document.querySelectorAll('#seasons .chip').forEach((c) => c.classList.toggle('on', c === el));
+}
+$('top').addEventListener('click', () => { setOn(null); load('/api/research/trending', 'top picks', 'Loading… this can take up to a minute.'); });
+document.querySelectorAll('#seasons .chip').forEach((c) => c.addEventListener('click', () => {
+  setOn(c);
+  load('/api/research/winners/' + c.dataset.w, c.textContent + ' winners', 'Loading… this can take up to a minute.');
+}));
+function search() {
+  const q = $('q').value.trim();
+  if (q) { setOn(null); load('/api/research?q=' + encodeURIComponent(q), 'products', 'Searching…'); }
+}
+$('go').addEventListener('click', search);
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+</script>
+</body>
+</html>
