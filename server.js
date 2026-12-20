@@ -667,6 +667,15 @@ app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/t
 // Season winners and the Problem-solving score also come from Winner Finder (same secret key).
 app.get('/api/research/trending', (req, res) => fromWinnerFinder('/api/research/trending', res));
 app.get('/api/research/problem', (req, res) => fromWinnerFinder('/api/research/problem?name=' + encodeURIComponent(String(req.query.name || '').slice(0, 200)), res));
+app.get('/api/research/winning', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q.length < 2) return res.status(400).json({ error: 'Type a product name first.' });
+  let qs = 'q=' + encodeURIComponent(q);
+  ['cost', 'url', 'image', 'sold', 'rating', 'ship', 'adspct'].forEach((k) => {
+    if (req.query[k] != null && req.query[k] !== '') qs += '&' + k + '=' + encodeURIComponent(String(req.query[k]).slice(0, 400));
+  });
+  fromWinnerFinder('/api/research/winning?' + qs, res);
+});
 app.get('/api/research/winners/:season', (req, res) => {
   const season = String(req.params.season || '').toLowerCase();
   if (!/^[a-z]+$/.test(season)) return res.status(400).json({ error: 'Unknown season.' });
