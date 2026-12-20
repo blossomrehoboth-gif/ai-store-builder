@@ -664,6 +664,14 @@ async function fromWinnerFinder(pathAndQuery, res) {
   }
 }
 app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/trending', res)); // the Winner Finder website uses Top Picks (trending), so the Builder button uses it too
+// Season winners and the Problem-solving score also come from Winner Finder (same secret key).
+app.get('/api/research/trending', (req, res) => fromWinnerFinder('/api/research/trending', res));
+app.get('/api/research/problem', (req, res) => fromWinnerFinder('/api/research/problem?name=' + encodeURIComponent(String(req.query.name || '').slice(0, 200)), res));
+app.get('/api/research/winners/:season', (req, res) => {
+  const season = String(req.params.season || '').toLowerCase();
+  if (!/^[a-z]+$/.test(season)) return res.status(400).json({ error: 'Unknown season.' });
+  fromWinnerFinder('/api/research/winners/' + season, res);
+});
 app.get('/api/research', (req, res, next) => {
   const q = String(req.query.q || '').trim();
   if (!q) return next();
