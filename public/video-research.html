@@ -5,29 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Winner video research</title>
 <style>
-  :root{--bg:#0f1115;--panel:#181b22;--line:#2a2f3a;--text:#e8eaf0;--mute:#8b93a5;--accent:#2ecc71;--bad:#ff5c5c}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding-bottom:70px}
-  h1{font-size:24px;margin:0;padding:16px 16px 8px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 10px}
-  input[type=text]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:11px 12px;border-radius:10px;font-size:16px}
-  .btn{background:var(--accent);color:#06210f;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;font-size:15px}
-  .chip{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:20px;padding:9px 14px;cursor:pointer;font-size:14px;min-height:40px}
+  :root{--bg:#0d0f14;--bg2:#12151c;--panel:#171a22;--panel2:#1d212b;--line:#272c38;--text:#eceef4;--mute:#8d95a8;--accent:#2ecc71;--accent2:#27b863;--link:#6cb6ff;--bad:#ff5c5c;--r:14px;--shadow:0 6px 22px rgba(0,0,0,.35)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:radial-gradient(1200px 500px at 50% -150px,#1a2a22 0,transparent 70%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 calc(70px + env(safe-area-inset-bottom))}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+  .nav{position:sticky;top:0;z-index:5;background:rgba(13,15,20,.85);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav .wrap{display:flex;align-items:center;min-height:52px}
+  .nav a{color:var(--accent);text-decoration:none;font-weight:700;padding:10px 0}
+  h1{font-size:26px;line-height:1.2;margin:0;padding:20px 0 4px;letter-spacing:-.01em}
+  .sub{margin:0 0 14px;color:var(--mute);font-size:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 12px}
+  input[type=text]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:12px;border-radius:12px;font-size:16px}
+  .btn{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#05210f;border:0;border-radius:12px;padding:13px 18px;font-weight:700;cursor:pointer;font-size:15px;min-height:46px;transition:transform .1s,filter .15s,opacity .15s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.6;cursor:default}
+  .btn.alt{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:9px 15px;cursor:pointer;font-size:14px;min-height:42px;transition:border-color .15s,color .15s}
   .chip.on{border-color:var(--accent);color:var(--accent)}
-  #status{padding:4px 16px 10px;color:var(--mute)}
+  #go{flex:1;font-size:16px}
+  #status{padding:2px 0 12px;color:var(--mute);font-size:14px}
+  #status:empty{display:none}
   #status.err{color:var(--bad)}
-  .grid{display:grid;gap:12px;padding:0 16px 24px}
-  .item{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
-  .item img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#222;flex-shrink:0}
-  .pick{padding-top:2px}
-  .pick input{width:22px;height:22px}
-  .name{font-size:14px;line-height:1.35;margin-bottom:4px}
-  .meta{font-size:13px;color:var(--mute);margin-top:3px}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;padding:0 0 28px}
+  .item{display:flex;flex-wrap:wrap;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);min-width:0}
+  .vthumb{width:96px;height:96px;object-fit:cover;border-radius:12px;background:#222;flex-shrink:0}
+  .vinfo{min-width:0;flex:1}
+  .vt{color:var(--link);text-decoration:none;font-weight:600;font-size:15px;line-height:1.35;display:block;margin-bottom:2px;overflow-wrap:anywhere}
+  .vact{flex:0 0 100%;display:flex;flex-direction:column;gap:8px}
+  .vact .chip{align-self:flex-start}
+  .vbtn{width:100%}
+  .meta{font-size:13px;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
+  .meta b{color:var(--text)}
   .badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:#232834;margin-right:6px;color:var(--text)}
   .score{color:var(--accent);font-weight:700}
   .cp{margin-top:8px}
   .full{grid-column:1/-1}
-  .psc{margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#12161d}
+  .psc{margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2)}
   .psc.hi{border-color:var(--accent)} .psc.mid{border-color:#f1c40f} .psc.lo{border-color:#e67e22} .psc.bad{border-color:var(--bad)}
   .psc-n{font-size:22px;font-weight:800} .psc-n small{font-size:13px;color:var(--mute)}
   .psc-t{font-weight:700}
@@ -38,7 +53,7 @@
   .psc-f{font-size:12px;color:var(--mute)}
   #pickbar{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border-top:1px solid var(--line);padding:10px 14px}
   .wa-out{margin-top:8px}
-  .wa-box{background:#12161d;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+  .wa-box{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
   .wa-box h4{margin:0 0 8px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
   .wa-score{font-size:28px;font-weight:800}.wa-score small{font-size:12px;color:var(--mute)}
   .wa-pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);margin-left:8px}
@@ -50,33 +65,70 @@
   .wa-stat small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}
   .wa-note{font-size:12px;color:var(--mute);margin:8px 0 0}
   .wa-links{display:flex;gap:8px;flex-wrap:wrap}
-  .wa-links a,.wa-links button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
-  .wa-links a.main{background:var(--accent);border-color:var(--accent);color:#06210f}
+  .wa-links a,.wa-links button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+  .wa-links a.main{background:var(--accent);border-color:var(--accent);color:#05210f}
   .wa-calc{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
   .wa-calc label{font-size:12px;color:var(--mute)}
-  .wa-calc input{width:100%;margin-top:4px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:8px;font-size:15px}
+  .wa-calc input{width:100%;margin-top:4px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px;font-size:16px}
   .wa-res{margin-top:10px;padding:10px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
   .wa-res .big{font-size:18px;font-weight:800}.wa-res .pos{color:#2ecc71}.wa-res .neg{color:#ff5c5c}
   .wa-vid{display:flex;gap:8px;margin-top:8px;color:var(--text);text-decoration:none;font-size:12px}
   .wa-vid img{width:88px;height:50px;object-fit:cover;border-radius:6px}
-
-  .vthumb{width:96px;height:96px;object-fit:cover;border-radius:10px;background:#222;flex-shrink:0}
-  .btn.alt{background:var(--panel);color:var(--text);border:1px solid var(--line)}
-  .vbtn{width:100%;margin-top:8px}
-  .idrow{padding:8px 10px;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:#12161d}
-  .idrow a{color:#6cb6ff;text-decoration:none;font-weight:600;overflow-wrap:anywhere}
+  .idrow{padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+  .idrow a{color:var(--link);text-decoration:none;font-weight:600;overflow-wrap:anywhere}
   .cm{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
   .cm:first-child{border-top:0}
   .cm small{color:var(--mute)}
-  .nav{padding:10px 16px}.nav a{color:var(--accent);text-decoration:none;font-weight:700}
+
+  /* Phones: very small screens */
+  @media (max-width:380px){
+    .wrap{padding:0 12px}
+    h1{font-size:22px}
+    .vthumb{width:80px;height:80px}
+    .wa-grid,.wa-calc{grid-template-columns:1fr}
+  }
+  /* Large phones and small tablets */
+  @media (min-width:600px){
+    .wrap{padding:0 24px}
+    h1{font-size:30px;padding-top:28px}
+    .vthumb{width:112px;height:112px}
+    .vact{flex-direction:row;flex-wrap:wrap}
+    .vact .chip{flex:0 0 auto}
+    .vbtn{width:auto;flex:1 1 160px}
+    .wa-grid{grid-template-columns:repeat(3,1fr)}
+    .wa-calc{grid-template-columns:repeat(3,1fr)}
+  }
+  /* Tablets: two cards per row */
+  @media (min-width:820px){
+    .grid{grid-template-columns:repeat(2,1fr);gap:18px;align-items:start}
+    .row{max-width:560px}
+    .wa-grid,.wa-calc{grid-template-columns:repeat(2,1fr)}
+  }
+  /* Laptops and desktops: three cards per row */
+  @media (min-width:1180px){
+    .grid{grid-template-columns:repeat(3,1fr)}
+    h1{font-size:34px}
+  }
+  /* Mouse devices only: hover effects */
+  @media (hover:hover){
+    .btn:hover:not(:disabled){filter:brightness(1.08)}
+    .chip:hover,.wa-links a:hover,.wa-links button:hover{border-color:var(--accent)}
+    .vt:hover,.idrow a:hover{text-decoration:underline}
+    .item{transition:border-color .15s,transform .15s}
+    .item:hover{border-color:#36405a}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="nav"><a href="/dashboard">&larr; Dashboard</a></div>
+<div class="nav"><div class="wrap"><a href="/dashboard">&larr; Dashboard</a></div></div>
+<div class="wrap">
 <h1>Winner video research</h1>
-<div class="row"><button class="btn" id="go" style="flex:1">Trending products (YouTube videos)</button></div>
+<p class="sub">Find product videos that are taking off on YouTube.</p>
+<div class="row"><button class="btn" id="go">Trending products (YouTube videos)</button></div>
 <div id="status">Tap the button. It can take up to a minute.</div>
 <div class="grid" id="out"></div>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -241,14 +293,14 @@ async function waFor(btn, out, qs) {
 
 function card(v) {
   const prod = v.product ? String(v.product).split(',')[0] : '';
-  return '<div class="item" data-id="' + esc(v.id) + '" data-prod="' + esc(prod) + '" style="flex-wrap:wrap">' +
+  return '<div class="item" data-id="' + esc(v.id) + '" data-prod="' + esc(prod) + '">' +
     (v.thumb ? '<img class="vthumb" src="' + esc(v.thumb) + '" alt="" loading="lazy">' : '') +
-    '<div style="min-width:0;flex:1"><a href="' + esc(v.url) + '" target="_blank" rel="noopener" style="color:#6cb6ff;text-decoration:none">' + esc(v.title) + '</a>' +
+    '<div class="vinfo"><a class="vt" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>' +
     '<div class="meta">' + esc(v.channel) + '</div>' +
     (prod ? '<div class="meta"><b>Product:</b> ' + esc(prod) + '</div>' : '') +
     '<div class="meta">' + num(v.views) + ' views' + (v.likes != null ? ' · ' + num(v.likes) + ' likes' : '') + (v.comments != null ? ' · ' + num(v.comments) + ' comments' : '') + ' · about ' + num(v.viewsPerDay) + ' per day · ' + esc((v.publishedAt || '').slice(0, 10)) + '</div>' +
     scoreLine(v) + '</div>' +
-    '<div style="flex:0 0 100%">' +
+    '<div class="vact">' +
     (prod ? '<button class="chip pso" type="button" data-name="' + esc(prod) + '">Problem-solving</button><div class="pso-out"></div>' : '') +
     '<button class="btn vbtn idb" type="button">Identify product</button><div class="id-out"></div>' +
     '<button class="btn alt vbtn cmb" type="button">Positive comments</button><div class="cm-out"></div>' +
@@ -335,7 +387,7 @@ $('go').addEventListener('click', async () => {
     const list = j.videos || [];
     if (!list.length) { $('status').textContent = j.note || 'No videos found. Try again in a few minutes.'; }
     else {
-      $('status').textContent = list.length + ' product videos from the last ' + (j.days || 60) + ' days' + (j.note ? ' · ' + j.note : '');
+      $('status').textContent = '';
       $('out').innerHTML = list.map(card).join('');
     }
   } catch (e) {
