@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Winner video research</title>
+<title>Winning Products</title>
 <style>
   :root{--bg:#0d0f14;--bg2:#12151c;--panel:#171a22;--panel2:#1d212b;--line:#272c38;--text:#eceef4;--mute:#8d95a8;--accent:#2ecc71;--accent2:#27b863;--link:#6cb6ff;--bad:#ff5c5c;--r:14px;--shadow:0 6px 22px rgba(0,0,0,.35)}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -80,18 +80,25 @@
   .cm:first-child{border-top:0}
   .cm small{color:var(--mute)}
 
+  .item>img{width:96px;height:96px;object-fit:cover;border-radius:12px;background:#222;flex-shrink:0}
+  .pick{padding-top:2px}
+  .pick input{width:22px;height:22px;accent-color:var(--accent)}
+  .name{font-size:15px;font-weight:600;line-height:1.35;margin-bottom:4px;overflow-wrap:anywhere}
+  .item .btn.wa{width:100%;margin-top:8px}
+  #pickbar{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  #copyAll{flex:1}
   /* Phones: very small screens */
   @media (max-width:380px){
     .wrap{padding:0 12px}
     h1{font-size:22px}
-    .vthumb{width:80px;height:80px}
+    .item>img{width:80px;height:80px}
     .wa-grid,.wa-calc{grid-template-columns:1fr}
   }
   /* Large phones and small tablets */
   @media (min-width:600px){
     .wrap{padding:0 24px}
     h1{font-size:30px;padding-top:28px}
-    .vthumb{width:112px;height:112px}
+    .item>img{width:112px;height:112px}
     .vact{flex-direction:row;flex-wrap:wrap}
     .vact .chip{flex:0 0 auto}
     .vbtn{width:auto;flex:1 1 160px}
@@ -123,12 +130,28 @@
 <body>
 <div class="nav"><div class="wrap"><a href="/dashboard">&larr; Dashboard</a></div></div>
 <div class="wrap">
-<h1>Winner video research</h1>
-<p class="sub">Find product videos that are taking off on YouTube.</p>
-<div class="row"><button class="btn" id="go">Trending products (YouTube videos)</button></div>
-<div id="status">Tap the button. It can take up to a minute.</div>
+<h1>Winning Products</h1>
+<p class="sub">Find products that sell, with score, profit and supplier links.</p>
+<div class="row">
+  <button class="btn" id="top">Top Picks</button>
+</div>
+<div class="row" id="seasons">
+  <button class="chip" data-w="summer">Summer</button>
+  <button class="chip" data-w="winter">Winter</button>
+  <button class="chip" data-w="christmas">Christmas</button>
+  <button class="chip" data-w="halloween">Halloween</button>
+  <button class="chip" data-w="valentine">Valentine’s</button>
+  <button class="chip" data-w="backtoschool">Back to School</button>
+</div>
+<div class="row">
+  <input type="text" id="q" placeholder="Search a product keyword" enterkeyhint="search">
+  <button class="btn" id="go">Search</button>
+</div>
+<div class="row" id="copyRow" hidden><button class="btn" id="copyAll">Copy products link</button></div>
+<div id="status"></div>
 <div class="grid" id="out"></div>
 </div>
+<div id="pickbar"><span id="pickn">0 selected</span><button class="btn" id="pickcopy">Copy selected links</button></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -137,6 +160,17 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 const picked = new Map();
 let current = [];
 
+function fixImg(u) {
+  u = String(u || '');
+  if (u.indexOf('//') === 0) u = 'https:' + u;
+  return /^https?:\/\//.test(u) ? u : '';
+}
+function productUrl(p) {
+  const id = String(p.pid || '');
+  return id.indexOf('ali_') === 0
+    ? 'https://www.aliexpress.com/item/' + id.slice(4) + '.html'
+    : 'https://cjdropshipping.com/product/p-' + id + '.html';
+}
 function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
   return new Promise((resolve, reject) => {
@@ -148,6 +182,33 @@ function copyText(text) {
   });
 }
 function flash(btn, text, back) { btn.textContent = text; setTimeout(() => { btn.textContent = back; }, 1500); }
+
+// Pro score: only from real data (cost, orders sold, rating). Missing parts are listed, never guessed.
+function proLine(p) {
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const cost = Number(p.cost), sell = Number(p.suggestedPrice);
+  const sold = p.sold == null ? null : Number(p.sold);
+  const rating = p.rating == null ? null : Number(p.rating);
+  const got = []; let pts = 0, max = 0;
+  if (cost > 0 && sell > 0) {
+    const margin = (sell - cost - 4 - (sell * 0.029 + 0.3)) / sell;
+    const v = 20 * clamp((margin - 0.2) / 0.4);
+    pts += v; max += 20; got.push('profit ' + Math.round(v) + '/20');
+  }
+  if (sold != null && isFinite(sold)) {
+    const v = 20 * (sold >= 5000 ? 1 : sold >= 1000 ? 0.8 : sold >= 200 ? 0.6 : sold >= 50 ? 0.4 : sold >= 10 ? 0.2 : 0.06);
+    pts += v; max += 20; got.push('demand ' + Math.round(v) + '/20');
+  }
+  if (rating != null && isFinite(rating)) {
+    const v = 5 * (rating >= 4.7 ? 1 : rating >= 4.5 ? 0.8 : rating >= 4.2 ? 0.48 : rating >= 4.0 ? 0.24 : 0);
+    pts += v; max += 5; got.push('supplier ' + Math.round(v * 10) / 10 + '/5');
+  }
+  if (!max) return '<div class="meta">Pro score: not enough data</div>';
+  if (max < 40) return '<div class="meta">Pro score: not enough data · ' + got.join(' · ') + '</div><div class="meta">Only ' + max + ' of 100 points known, so no total score.</div>';
+  const sc = Math.round(pts / max * 100);
+  return '<div class="meta">Pro score <span class="score">' + sc + '/100</span> · ' + got.join(' · ') + '</div>' +
+    '<div class="meta">Based on ' + max + ' of 100 points. Selling price is assumed.</div>';
+}
 
 function psoCard(j) {
   const s = j.score;
@@ -167,26 +228,35 @@ async function api(url) {
   return j;
 }
 
-
-const num = (n) => Number(n || 0).toLocaleString();
-const vm = (n) => '$' + Number(n).toFixed(2);
-
-function scoreLine(v) {
-  const vpd = Number(v.viewsPerDay), views = Number(v.views);
-  if (!(vpd > 0) || !(views > 0)) return '<div class="meta">Score: not enough data</div>';
-  const clamp = (x) => Math.max(0, Math.min(1, x));
-  const demand = 20 * clamp(Math.log10(vpd) / 5.3);
-  const age = (Date.now() - new Date(v.publishedAt).getTime()) / 86400000;
-  const fresh = isFinite(age) ? clamp(1 - age / 60) : null;
-  const eng = v.likes != null ? clamp((Number(v.likes) / views) / 0.03) : null;
-  let mom = null;
-  if (fresh != null && eng != null) mom = 15 * (0.6 * fresh + 0.4 * eng);
-  else if (fresh != null) mom = 15 * fresh;
-  else if (eng != null) mom = 15 * eng;
-  if (mom == null) return '<div class="meta">Score: not enough data · demand ' + Math.round(demand) + '/20</div>';
-  const sc = Math.round((demand + mom) / 35 * 100);
-  return '<div class="meta">Score <span class="score">' + sc + '/100</span> · demand ' + Math.round(demand) + '/20 · momentum ' + Math.round(mom) + '/15</div>';
+async function runPso(b) {
+  const out = b.parentNode.querySelector('.pso-out');
+  if (!out || b.disabled) return;
+  b.disabled = true;
+  out.innerHTML = '<div class="meta">Asking AI…</div>';
+  try {
+    const j = await api('/api/research/problem?name=' + encodeURIComponent(b.dataset.name));
+    out.innerHTML = psoCard(j);
+    b.dataset.done = '1';
+  } catch (err) {
+    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not check this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + ' Tap Problem-solving to try again.</p></div>';
+  }
+  b.disabled = false;
 }
+// Each card is checked when it scrolls into view, two at a time.
+const queue = []; let busy = 0;
+function pump() {
+  while (busy < 2 && queue.length) {
+    const b = queue.shift(); busy++;
+    runPso(b).finally(() => { busy--; pump(); });
+  }
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
+  es.forEach((en) => {
+    if (en.isIntersecting) { io.unobserve(en.target); if (!en.target.dataset.done && en.target.isConnected) queue.push(en.target); }
+  });
+  pump();
+}, { rootMargin: '200px' }) : null;
+
 
 // ---- Winning analysis (from Winner Finder: price, profit, demand, competition, trend, ads, AI description) ----
 const WA_LABEL = 'Winning analysis';
@@ -270,13 +340,17 @@ function waCalc(box) {
   upd();
 }
 
-
-// run the Winning analysis for one product name and draw it into `out`
-async function waFor(btn, out, qs) {
+async function runWa(btn) {
+  const out = btn.parentNode.querySelector('.wa-out');
+  if (!out) return;
   if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? WA_LABEL : 'Hide analysis'; return; }
   if (btn.disabled) return;
   btn.disabled = true; btn.textContent = 'Analysing…'; out.hidden = false;
   out.innerHTML = '<div class="meta">Checking demand, competition and price… this can take up to 40 seconds.</div>';
+  let qs = 'q=' + encodeURIComponent(btn.dataset.name);
+  if (btn.dataset.cost && btn.dataset.url) qs += '&cost=' + encodeURIComponent(btn.dataset.cost) + '&url=' + encodeURIComponent(btn.dataset.url) + (btn.dataset.image ? '&image=' + encodeURIComponent(btn.dataset.image) : '');
+  if (btn.dataset.sold) qs += '&sold=' + encodeURIComponent(btn.dataset.sold);
+  if (btn.dataset.rating) qs += '&rating=' + encodeURIComponent(btn.dataset.rating);
   try {
     const d = await api('/api/research/winning?' + qs);
     if (d.error || !d.product) throw new Error(d.error || 'Could not analyse this product.');
@@ -291,111 +365,94 @@ async function waFor(btn, out, qs) {
   btn.disabled = false;
 }
 
-function card(v) {
-  const prod = v.product ? String(v.product).split(',')[0] : '';
-  return '<div class="item" data-id="' + esc(v.id) + '" data-prod="' + esc(prod) + '">' +
-    (v.thumb ? '<img class="vthumb" src="' + esc(v.thumb) + '" alt="" loading="lazy">' : '') +
-    '<div class="vinfo"><a class="vt" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>' +
-    '<div class="meta">' + esc(v.channel) + '</div>' +
-    (prod ? '<div class="meta"><b>Product:</b> ' + esc(prod) + '</div>' : '') +
-    '<div class="meta">' + num(v.views) + ' views' + (v.likes != null ? ' · ' + num(v.likes) + ' likes' : '') + (v.comments != null ? ' · ' + num(v.comments) + ' comments' : '') + ' · about ' + num(v.viewsPerDay) + ' per day · ' + esc((v.publishedAt || '').slice(0, 10)) + '</div>' +
-    scoreLine(v) + '</div>' +
-    '<div class="vact">' +
-    (prod ? '<button class="chip pso" type="button" data-name="' + esc(prod) + '">Problem-solving</button><div class="pso-out"></div>' : '') +
-    '<button class="btn vbtn idb" type="button">Identify product</button><div class="id-out"></div>' +
-    '<button class="btn alt vbtn cmb" type="button">Positive comments</button><div class="cm-out"></div>' +
-    (prod ? '<button class="btn alt vbtn wab" type="button">Winning analysis</button><div class="wa-out" hidden></div>' : '') +
-    '</div></div>';
-}
-
-async function doIdentify(b) {
-  const item = b.closest('.item'), out = item.querySelector('.id-out');
-  if (b.disabled) return;
-  b.disabled = true; b.textContent = 'Identifying…';
-  out.innerHTML = '<div class="meta">Identifying the product… this can take up to 30 seconds.</div>';
-  try {
-    const d = await api('/api/research/identify?id=' + encodeURIComponent(item.dataset.id));
-    if (!d.product) { out.innerHTML = '<div class="meta">' + esc(d.reason || 'No physical product found in this video.') + '</div>'; }
-    else {
-      const list = (d.products && d.products.length) ? d.products : [d];
-      let h = '<div class="meta"><b>' + list.length + ' product' + (list.length === 1 ? '' : 's') + ' found</b></div>';
-      list.forEach((p, i) => {
-        const name = p.product || '';
-        const url = p.aliUrl || ('https://www.aliexpress.com/wholesale?SearchText=' + encodeURIComponent(name));
-        const price = Number(p.cost) > 0 ? 'Cost ' + vm(p.cost) + (Number(p.sell) > 0 ? ' · Sell ~' + vm(p.sell) : '') : 'Opens a search';
-        h += '<div class="idrow" data-name="' + esc(name) + '" data-cost="' + esc(Number(p.cost) > 0 ? p.cost : '') + '" data-url="' + esc(/aliexpress\.com\/item/.test(url) ? url : '') + '">' +
-          '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (i + 1) + '. ' + esc(name) + (p.brand ? ' (' + esc(p.brand) + ')' : '') + '</a>' +
-          '<div class="meta">' + esc(price) + '</div>' +
-          '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button> ' +
-          '<button class="chip rwab" type="button">Winning analysis</button><div class="wa-out" hidden></div></div>';
-      });
-      if (d.lookupNote && /429|quota|exceeded|limit/i.test(d.lookupNote)) h += '<div class="meta">Limit reached. Real prices are not available right now. Links open a search.</div>';
-      out.innerHTML = h;
-    }
-  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not identify.') + '</div>'; }
-  b.disabled = false; b.textContent = 'Identify product';
-}
-
-async function doComments(b) {
-  const item = b.closest('.item'), out = item.querySelector('.cm-out');
-  if (b.disabled) return;
-  b.disabled = true; b.textContent = 'Reading comments…';
-  out.innerHTML = '<div class="meta">Reading the comments…</div>';
-  try {
-    const d = await api('/api/research/video-comments?id=' + encodeURIComponent(item.dataset.id));
-    const list = d.comments || [];
-    if (!list.length) out.innerHTML = '<div class="meta">' + esc(d.note || 'No positive comments found on this video.') + '</div>';
-    else {
-      out.innerHTML = '<div class="psc"><div class="psc-t">' + list.length + ' positive comment' + (list.length === 1 ? '' : 's') + (d.read ? ' <small style="color:var(--mute)">out of ' + d.read + ' read</small>' : '') + '</div>' +
-        list.map((c) => '<div class="cm"><div>' + esc(c.text) + '</div><small>' + esc(c.author || '') + (c.likes ? ' · ' + c.likes + ' like' + (c.likes === 1 ? '' : 's') : '') + (c.when ? ' · ' + esc(c.when) : '') + '</small></div>').join('') +
-        (d.method === 'words' ? '<div class="psc-f">Picked with a simple word check because the AI was busy.</div>' : '') + '</div>';
-    }
-  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not load the comments.') + '</div>'; }
-  b.disabled = false; b.textContent = 'Positive comments';
-}
-
 document.addEventListener('click', (e) => {
   const t = e.target;
   if (!t.closest) return;
-  const pso = t.closest('.pso'); if (pso) { runPso(pso); return; }
-  const idb = t.closest('.idb'); if (idb) { doIdentify(idb); return; }
-  const cmb = t.closest('.cmb'); if (cmb) { doComments(cmb); return; }
-  const wab = t.closest('.wab');
-  if (wab) { const it = wab.closest('.item'); waFor(wab, it.querySelector(':scope > div > .wa-out'), 'q=' + encodeURIComponent(it.dataset.prod)); return; }
-  const rw = t.closest('.rwab');
-  if (rw) {
-    const row = rw.closest('.idrow');
-    let qs = 'q=' + encodeURIComponent(row.dataset.name);
-    if (row.dataset.cost && row.dataset.url) qs += '&cost=' + encodeURIComponent(row.dataset.cost) + '&url=' + encodeURIComponent(row.dataset.url);
-    waFor(rw, row.querySelector('.wa-out'), qs); return;
-  }
+  const wab = t.closest('.wa');
+  if (wab) { runWa(wab); return; }
   const wc = t.closest('.wa-copy');
   if (wc) { copyText(wc.dataset.t).then(() => flash(wc, 'Copied ✓', wc.dataset.l)).catch(() => flash(wc, 'Copy failed', wc.dataset.l)); return; }
+  const pso = t.closest('.pso');
+  if (pso) { runPso(pso); return; }
   const cp = t.closest('.cp');
   if (cp) { copyText(cp.dataset.url).then(() => flash(cp, 'Copied', 'Copy link')).catch(() => flash(cp, 'Copy failed', 'Copy link')); }
 });
+document.addEventListener('change', (e) => {
+  const c = e.target;
+  if (!c.classList || !c.classList.contains('pk')) return;
+  if (c.checked) picked.set(c.dataset.pid, c.dataset.url); else picked.delete(c.dataset.pid);
+  const n = picked.size;
+  $('pickn').textContent = n + ' selected';
+  $('pickbar').style.display = n ? 'flex' : 'none';
+});
+$('pickcopy').addEventListener('click', () => {
+  copyText(Array.from(picked.values()).join('\n')).then(() => flash($('pickcopy'), 'Copied', 'Copy selected links')).catch(() => flash($('pickcopy'), 'Copy failed', 'Copy selected links'));
+});
+$('copyAll').addEventListener('click', () => {
+  copyText(current.filter((p) => p.pid).map(productUrl).join('\n')).then(() => flash($('copyAll'), 'Copied', 'Copy products link')).catch(() => flash($('copyAll'), 'Copy failed', 'Copy products link'));
+});
 
-$('go').addEventListener('click', async () => {
-  const b = $('go');
-  if (b.disabled) return;
-  b.disabled = true;
+function card(p) {
+  const bits = [];
+  if (p.cost != null) bits.push('Cost $' + Number(p.cost).toFixed(2));
+  if (p.suggestedPrice) bits.push('Sell ~$' + Number(p.suggestedPrice).toFixed(2));
+  if (p.sold != null) bits.push(Number(p.sold).toLocaleString() + ' sold');
+  if (p.rating != null) bits.push('★ ' + p.rating);
+  const img = fixImg(p.image);
+  return '<div class="item">' +
+    (p.pid ? '<label class="pick"><input type="checkbox" class="pk" data-pid="' + esc(p.pid) + '" data-url="' + esc(productUrl(p)) + '"' + (picked.has(String(p.pid)) ? ' checked' : '') + '></label>' : '') +
+    (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '<img alt="">') +
+    '<div style="min-width:0;flex:1"><div class="name">' + esc(p.name) + '</div>' +
+    '<div class="meta"><span class="badge">' + esc((p.source || 'cj').toUpperCase()) + '</span>' +
+    (p.score != null ? 'Score <span class="score">' + esc(p.score) + '</span> · ' : '') + bits.join(' · ') + '</div>' +
+    proLine(p) +
+    '<div><button class="chip cp" type="button" data-url="' + esc(productUrl(p)) + '">Copy link</button> ' +
+    '<button class="chip pso" type="button" data-name="' + esc(p.name || '') + '">Problem-solving</button><div class="pso-out"></div>' +
+    '<button class="btn wa" type="button" style="width:100%;margin-top:8px" data-name="' + esc(p.name || '') + '" data-cost="' + esc(p.cost != null ? p.cost : '') + '" data-url="' + esc(p.pid ? productUrl(p) : '') + '" data-image="' + esc(/^https:\/\//.test(img) ? img : '') + '" data-sold="' + esc(p.sold != null ? p.sold : '') + '" data-rating="' + esc(p.rating != null ? p.rating : '') + '">Winning analysis</button><div class="wa-out" hidden></div></div>' +
+    '</div></div>';
+}
+
+function render(j, label) {
+  const list = (j && j.results) || [];
+  current = list;
   $('status').className = '';
-  $('status').textContent = 'Searching for product videos… this can take up to a minute.';
+  $('copyRow').hidden = !list.length;
+  if (!list.length) {
+    $('out').innerHTML = '';
+    $('status').textContent = (j && j.message) ? j.message : 'No products found. Try again or another keyword.';
+    return;
+  }
+  $('status').textContent = list.length + ' ' + label + ', best first';
+  $('out').innerHTML = list.map(card).join('');
+  if (io) $('out').querySelectorAll('.pso').forEach((b) => io.observe(b));
+}
+
+async function load(url, label, msg) {
+  $('status').className = '';
+  $('status').textContent = msg;
   $('out').innerHTML = '';
+  $('copyRow').hidden = true;
   try {
-    const j = await api('/api/research/youtube-viral');
-    const list = j.videos || [];
-    if (!list.length) { $('status').textContent = j.note || 'No videos found. Try again in a few minutes.'; }
-    else {
-      $('status').textContent = '';
-      $('out').innerHTML = list.map(card).join('');
-    }
+    render(await api(url), label);
   } catch (e) {
     $('status').className = 'err';
     $('status').textContent = 'Error: ' + e.message;
   }
-  b.disabled = false;
-});
+}
+function setOn(el) {
+  document.querySelectorAll('#seasons .chip').forEach((c) => c.classList.toggle('on', c === el));
+}
+$('top').addEventListener('click', () => { setOn(null); load('/api/research/trending', 'top picks', 'Loading… this can take up to a minute.'); });
+document.querySelectorAll('#seasons .chip').forEach((c) => c.addEventListener('click', () => {
+  setOn(c);
+  load('/api/research/winners/' + c.dataset.w, c.textContent + ' winners', 'Loading… this can take up to a minute.');
+}));
+function search() {
+  const q = $('q').value.trim();
+  if (q) { setOn(null); load('/api/research?q=' + encodeURIComponent(q), 'products', 'Searching…'); }
+}
+$('go').addEventListener('click', search);
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
 </script>
 </body>
 </html>
