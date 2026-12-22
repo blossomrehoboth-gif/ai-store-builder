@@ -191,9 +191,8 @@ async function generateStore() {
       data.sourceNiche = product;
       data.sampleOnly = true;
       await showTemplatePreview(data, data.products.map(() => null));
-      errorMsg.textContent =
-        "CJ is not answering right now, so this design shows sample products. You can publish once real CJ products load.";
-      errorMsg.hidden = false;
+      errorMsg.textContent = "";
+      errorMsg.hidden = true;
       return;
     }
 
