@@ -663,35 +663,13 @@ async function fromWinnerFinder(pathAndQuery, res) {
     res.status(502).json({ error: 'Could not reach Winner Finder. Wait a minute and try again.' });
   }
 }
-app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/trending', res)); // the Winner Finder website uses Top Picks (trending), so the Builder button uses it too
-// Season winners and the Problem-solving score also come from Winner Finder (same secret key).
-app.get('/api/research/trending', (req, res) => fromWinnerFinder('/api/research/trending', res));
-app.get('/api/research/problem', (req, res) => fromWinnerFinder('/api/research/problem?name=' + encodeURIComponent(String(req.query.name || '').slice(0, 200)), res));
-app.get('/api/research/winning', (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 80);
-  if (q.length < 2) return res.status(400).json({ error: 'Type a product name first.' });
-  let qs = 'q=' + encodeURIComponent(q);
-  ['cost', 'url', 'image', 'sold', 'rating', 'ship', 'adspct'].forEach((k) => {
-    if (req.query[k] != null && req.query[k] !== '') qs += '&' + k + '=' + encodeURIComponent(String(req.query[k]).slice(0, 400));
-  });
-  fromWinnerFinder('/api/research/winning?' + qs, res);
-});
-// Winner video research: YouTube viral videos, Identify product and Positive comments come from Winner Finder (same secret key).
-app.get('/api/research/youtube-viral', (req, res) => fromWinnerFinder('/api/research/youtube-viral', res));
-app.get('/api/research/identify', (req, res) => {
-  const id = String(req.query.id || '');
-  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return res.status(400).json({ error: 'Bad video id.' });
-  fromWinnerFinder('/api/research/identify?id=' + encodeURIComponent(id), res);
-});
-app.get('/api/research/video-comments', (req, res) => {
-  const id = String(req.query.id || '');
-  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return res.status(400).json({ error: 'Bad video id.' });
-  fromWinnerFinder('/api/research/video-comments?id=' + encodeURIComponent(id), res);
-});
-app.get('/api/research/winners/:season', (req, res) => {
-  const season = String(req.params.season || '').toLowerCase();
-  if (!/^[a-z]+$/.test(season)) return res.status(400).json({ error: 'Unknown season.' });
-  fromWinnerFinder('/api/research/winners/' + season, res);
+app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/winners', res));
+
+// One AliExpress product by item number, read through Winner Finder.
+app.get('/api/ali-item/:id', requireUser, (req, res) => {
+  const id = String(req.params.id || '').replace(/\D/g, '');
+  if (id.length < 8) return res.status(400).json({ error: 'That is not a valid AliExpress item number.' });
+  fromWinnerFinder('/api/research/ali-item?id=' + id, res);
 });
 app.get('/api/research', (req, res, next) => {
   const q = String(req.query.q || '').trim();
