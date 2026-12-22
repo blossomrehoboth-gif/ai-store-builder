@@ -248,6 +248,7 @@ app.get('/auth/callback', async (req, res) => {
       refreshExpiresIn: data.refresh_token_expires_in,
     });
     console.log('Connected shop:', shop, 'for user', pending.userId);
+    ensureUninstallWebhook(shop, data.access_token); // so we clear everything the moment the store disconnects
     const doneUrl = `/account?connected=${encodeURIComponent(shop)}`;
     // Billing (off unless BILLING_ENABLED=true): ask Shopify to show the seller the "Approve charge" screen.
     try {
@@ -263,6 +264,36 @@ app.get('/auth/callback', async (req, res) => {
   }
 });
 // ---------- end Shopify install / OAuth ----------
+
+// ---------- Store disconnected (app uninstalled) ----------
+// Asks Shopify to tell us the moment the store owner uninstalls the app, then we delete everything we hold for that store.
+async function ensureUninstallWebhook(shop, token) {
+  try {
+    const r = await fetch(`https://${shop}/admin/api/2024-10/graphql.json`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
+      body: JSON.stringify({
+        query: `mutation webhookSubscriptionCreate($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
+          webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {
+            webhookSubscription { id }
+            userErrors { field message }
+          }
+        }`,
+        variables: {
+          topic: 'APP_UNINSTALLED',
+          webhookSubscription: { callbackUrl: `${APP_URL}/webhooks/app-uninstalled`, format: 'JSON' },
+        },
+      }),
+    });
+    const data = await r.json();
+    const errs = data?.data?.webhookSubscriptionCreate?.userErrors;
+    if (errs && errs.length && !errs.some((e) => /already/i.test(e.message))) {
+      console.error('Uninstall webhook registration issue:', errs);
+    }
+  } catch (err) {
+    console.error('Could not register uninstall webhook:', err);
+  }
+}
 
 // ---------- Order fulfillment ----------
 // Registers a webhook so Shopify tells us immediately when a real
@@ -414,6 +445,13 @@ app.post('/webhooks/customers-redact', ...privacyWebhook(async (p) => {
 app.post('/webhooks/shop-redact', ...privacyWebhook(async (p) => {
   await db.deleteShopData(p.shop_domain);
   console.log('Privacy: deleted all data for', p.shop_domain);
+}));
+// The store owner uninstalled (disconnected) the app: delete everything we hold for the store right away.
+app.post('/webhooks/app-uninstalled', ...privacyWebhook(async (p) => {
+  const shop = String(p.myshopify_domain || p.domain || '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)) { console.error('app-uninstalled: no shop domain in the message'); return; }
+  await db.deleteShopData(shop);
+  console.log('Uninstalled: deleted all data for', shop);
 }));
 // ---------- end privacy webhooks ----------
 
@@ -663,7 +701,35 @@ async function fromWinnerFinder(pathAndQuery, res) {
     res.status(502).json({ error: 'Could not reach Winner Finder. Wait a minute and try again.' });
   }
 }
-app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/winners', res));
+app.get('/api/research/winners', (req, res) => fromWinnerFinder('/api/research/trending', res)); // the Winner Finder website uses Top Picks (trending), so the Builder button uses it too
+// Season winners, Problem-solving, Winning analysis and the YouTube video tools also come from Winner Finder (same secret key).
+app.get('/api/research/trending', (req, res) => fromWinnerFinder('/api/research/trending', res));
+app.get('/api/research/problem', (req, res) => fromWinnerFinder('/api/research/problem?name=' + encodeURIComponent(String(req.query.name || '').slice(0, 200)), res));
+app.get('/api/research/winners/:season', (req, res) => {
+  const season = String(req.params.season || '').toLowerCase();
+  if (!/^[a-z]+$/.test(season)) return res.status(400).json({ error: 'Unknown season.' });
+  fromWinnerFinder('/api/research/winners/' + season, res);
+});
+app.get('/api/research/winning', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q.length < 2) return res.status(400).json({ error: 'Type a product name first.' });
+  let qs = 'q=' + encodeURIComponent(q);
+  ['cost', 'url', 'image', 'sold', 'rating', 'ship', 'adspct'].forEach((k) => {
+    if (req.query[k] != null && req.query[k] !== '') qs += '&' + k + '=' + encodeURIComponent(String(req.query[k]).slice(0, 400));
+  });
+  fromWinnerFinder('/api/research/winning?' + qs, res);
+});
+app.get('/api/research/youtube-viral', (req, res) => fromWinnerFinder('/api/research/youtube-viral', res));
+app.get('/api/research/identify', (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return res.status(400).json({ error: 'Bad video id.' });
+  fromWinnerFinder('/api/research/identify?id=' + encodeURIComponent(id), res);
+});
+app.get('/api/research/video-comments', (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return res.status(400).json({ error: 'Bad video id.' });
+  fromWinnerFinder('/api/research/video-comments?id=' + encodeURIComponent(id), res);
+});
 
 // One AliExpress product by item number, read through Winner Finder.
 app.get('/api/ali-item/:id', requireUser, (req, res) => {
