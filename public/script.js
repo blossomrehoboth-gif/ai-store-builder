@@ -119,8 +119,19 @@ async function generateStore() {
     let itemId = null;
     const cjMatch = String(linkSource).match(/cjdropshipping\.com\/.*?-p-([0-9a-fA-F-]{20,})\.html/i);
     if (cjMatch) itemId = cjMatch[1];
-    if (linkText && !itemId) {
-      throw new Error("Couldn't find a CJ product in that link. Paste a CJ Dropshipping product link, or leave it blank and type the product name above.");
+    const aliId = linkText && !itemId ? extractAliItemId(linkText) : null;
+    if (linkText && !itemId && !aliId) {
+      throw new Error("Couldn't find a product in that link. Paste a CJ Dropshipping or AliExpress product link, or leave it blank and type the product name above.");
+    }
+    if (aliId) {
+      const aRes = await fetch(`/api/ali-item/${aliId}`);
+      const aData = await aRes.json();
+      if (!aRes.ok || !aData.ok || !aData.item) {
+        throw new Error("AliExpress: " + (aData.error || "could not read that product. Try again in a minute."));
+      }
+      linkedItem = aData.item;
+      linkedItem.fromAli = true;
+      product = String(linkedItem.title || "AliExpress product").slice(0, 90);
     }
     if (itemId) {
       const itemRes = await fetch(`/api/cj-item/${itemId}`);
@@ -155,10 +166,11 @@ async function generateStore() {
       first.aliImage = linkedItem.image || null;
       first.aliPrice = linkedItem.price != null ? linkedItem.price : null;
       first.name = String(linkedItem.title || first.name || "").slice(0, 120);
-      first.cjPid = linkedItem.itemId || null;
+      first.cjPid = linkedItem.fromAli ? null : (linkedItem.itemId || null);
       first.cjImage = linkedItem.image || null;
       first.cjCost = linkedItem.cost != null ? linkedItem.cost : null;
       data.products = [first];
+      if (linkedItem.fromAli) data.aliOnly = true;
       if (storeNameInput.value.trim()) {
         data.storeName = storeNameInput.value.trim();
       }
@@ -225,7 +237,7 @@ async function generateStore() {
     data.sourceNiche = product;
     await showTemplatePreview(data, perProduct);
   } catch (err) {
-    errorMsg.textContent = /CJ/.test(err.message || "")
+    errorMsg.textContent = /CJ|AliExpress|product in that link/.test(err.message || "")
       ? err.message
       : "Couldn't build the store from that input. Try rephrasing the product or niche and generate again.";
     errorMsg.hidden = false;
@@ -238,7 +250,7 @@ async function generateStore() {
 
 function setLoadingUI(isLoading) {
   if (generateBtn) {
-    generateBtn.disabled = isLoading || !productInput.value.trim();
+    generateBtn.disabled = isLoading || !(productInput.value.trim() || aliLinkInput.value.trim());
     generateIcon.textContent = isLoading ? "" : "✦";
     generateLabel.textContent = isLoading ? "Building your store" : "Generate store";
   }
@@ -261,8 +273,12 @@ function setLoadingUI(isLoading) {
   }
 }
 
+aliLinkInput.addEventListener("input", () => {
+  if (generateBtn) generateBtn.disabled = !(productInput.value.trim() || aliLinkInput.value.trim());
+});
+
 productInput.addEventListener("input", () => {
-  if (generateBtn) generateBtn.disabled = !productInput.value.trim();
+  if (generateBtn) generateBtn.disabled = !(productInput.value.trim() || aliLinkInput.value.trim());
 });
 
 function setHeroImage(url) {
@@ -330,7 +346,10 @@ async function showTemplatePreview(store, perProduct) {
     if (reroll) reroll.hidden = true;
     const gs = document.getElementById("gemini-design-status");
     if (gs) gs.textContent = "Your store is ready. Tap Gemini design to see it.";
-    if (store.sampleOnly) {
+    if (store.aliOnly) {
+      publishBtn.disabled = true;
+      publishStatus.textContent = "This product is from AliExpress. AliExpress products can't be published yet because they must be ordered by hand.";
+    } else if (store.sampleOnly) {
       publishBtn.disabled = true;
       publishStatus.textContent = "Sample preview only. These are placeholder products, so they can't be published yet.";
     } else {
@@ -628,6 +647,10 @@ publishBtn.addEventListener("click", async () => {
   }
   if (currentStore.sampleOnly) {
     publishStatus.textContent = "This is a sample preview. Publish once real CJ products load.";
+    return;
+  }
+  if (currentStore.aliOnly) {
+    publishStatus.textContent = "AliExpress products can't be published yet. They must be ordered by hand.";
     return;
   }
   if (!shop || !shop.endsWith(".myshopify.com")) {
