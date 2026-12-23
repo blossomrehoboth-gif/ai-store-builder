@@ -34,6 +34,7 @@ app.use((req, res, next) => {
 app.use(auth.attachUser);   // who is logged in?
 app.use(auth.gatePages);    // builder / orders / account pages need a login
 app.use(express.static(path.join(__dirname, 'public')));
+require('./saved')(app, requireUser); // saved videos and products
 auth.registerAuthRoutes(app);
 
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
