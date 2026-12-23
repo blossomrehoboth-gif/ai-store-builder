@@ -119,6 +119,8 @@
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<style>.saved-wait .wrap{visibility:hidden}</style>
+<script>if(/[?&]saved=/.test(location.search)){document.documentElement.classList.add('saved-wait');document.addEventListener('DOMContentLoaded',function(){document.documentElement.classList.remove('saved-wait')})}</script>
 </head>
 <body>
 <div class="nav"><div class="wrap"><a href="/dashboard">&larr; Dashboard</a></div></div>
