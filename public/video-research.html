@@ -301,7 +301,6 @@ function card(v) {
     '<div class="meta">' + num(v.views) + ' views' + (v.likes != null ? ' · ' + num(v.likes) + ' likes' : '') + (v.comments != null ? ' · ' + num(v.comments) + ' comments' : '') + ' · about ' + num(v.viewsPerDay) + ' per day · ' + esc((v.publishedAt || '').slice(0, 10)) + '</div>' +
     scoreLine(v) + '</div>' +
     '<div class="vact">' +
-    '<button class="btn vbtn sv" type="button">Save video</button>' +
     (prod ? '<button class="chip pso" type="button" data-name="' + esc(prod) + '">Problem-solving</button><div class="pso-out"></div>' : '') +
     '<button class="btn vbtn idb" type="button">Identify product</button><div class="id-out"></div>' +
     '<button class="btn alt vbtn cmb" type="button">Positive comments</button><div class="cm-out"></div>' +
@@ -328,7 +327,6 @@ async function doIdentify(b) {
           '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (i + 1) + '. ' + esc(name) + (p.brand ? ' (' + esc(p.brand) + ')' : '') + '</a>' +
           '<div class="meta">' + esc(price) + '</div>' +
           '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button> ' +
-          '<button class="chip svp" type="button">Save product</button> ' +
           '<button class="chip rwab" type="button">Winning analysis</button><div class="wa-out" hidden></div></div>';
       });
       if (d.lookupNote && /429|quota|exceeded|limit/i.test(d.lookupNote)) h += '<div class="meta">Limit reached. Real prices are not available right now. Links open a search.</div>';
@@ -336,21 +334,6 @@ async function doIdentify(b) {
     }
   } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not identify.') + '</div>'; }
   b.disabled = false; b.textContent = 'Identify product';
-}
-
-async function saveItem(b) {
-  const item = b.closest('.item'), row = b.closest('.idrow'), img = item.querySelector('.vthumb');
-  const a = (row || item).querySelector(row ? 'a' : '.vt');
-  const label = row ? 'Save product' : 'Save video';
-  const meta = (row || item).querySelector('.meta');
-  b.disabled = true; b.textContent = 'Saving…';
-  try {
-    const r = await fetch('/api/saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      kind: row ? 'product' : 'video', title: row ? row.dataset.name : a.textContent, url: a.href,
-      image: img ? img.src : '', info: meta ? meta.textContent : '' }) });
-    if (!r.ok) throw new Error();
-    b.textContent = 'Saved ✓';
-  } catch (e) { b.disabled = false; b.textContent = 'Not saved. ' + label; }
 }
 
 async function doComments(b) {
@@ -374,8 +357,6 @@ async function doComments(b) {
 document.addEventListener('click', (e) => {
   const t = e.target;
   if (!t.closest) return;
-  const sv = t.closest('.sv, .svp');
-  if (sv) { saveItem(sv); return; }
   const pso = t.closest('.pso'); if (pso) { runPso(pso); return; }
   const idb = t.closest('.idb'); if (idb) { doIdentify(idb); return; }
   const cmb = t.closest('.cmb'); if (cmb) { doComments(cmb); return; }
@@ -416,5 +397,6 @@ $('go').addEventListener('click', async () => {
   b.disabled = false;
 });
 </script>
+<script src="/saved-list.js"></script>
 </body>
 </html>
