@@ -33,8 +33,12 @@ function browser() {
   };
   const make = window.card;
   if (!make) { // dashboard: show the counts
-    get().then((all) => document.querySelectorAll('a.view').forEach((a) => {
-      const kind = a.getAttribute('href').includes('videos') ? 'video' : 'product';
+    const links = [...document.querySelectorAll('a.view')].map((a) => {
+      const kind = a.getAttribute('href').includes('video') ? 'video' : 'product';
+      a.setAttribute('href', (kind === 'video' ? '/video-research.html' : '/research.html') + '?saved=1'); // skip the old page
+      return { a, kind };
+    });
+    get().then((all) => links.forEach(({ a, kind }) => {
       a.parentNode.querySelector('.n').textContent = all.filter((x) => x.kind === kind).length;
     })).catch(() => {});
     return;
