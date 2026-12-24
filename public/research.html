@@ -64,6 +64,7 @@
   .wa-stat b{display:block;font-size:17px;overflow-wrap:anywhere}
   .wa-stat small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}
   .wa-note{font-size:12px;color:var(--mute);margin:8px 0 0}
+  .wa-limit{display:inline-flex;align-items:center;min-height:44px;margin:0 0 10px;padding:8px 18px;border-radius:999px;border:1px solid #8f3b42;background:#2b1b22;color:#ff6b6b;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
   .wa-links{display:flex;gap:8px;flex-wrap:wrap}
   .wa-links a,.wa-links button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
   .wa-links a.main{background:var(--accent);border-color:var(--accent);color:#05210f}
@@ -299,7 +300,7 @@ function waRender(d) {
   h += '</div><div class="wa-res"><div class="big"></div><p class="wa-note"></p></div><p class="wa-note">Shipping and ads per sale are rough defaults. Change them to your own numbers.</p></div>';
 
   h += '<div class="wa-box"><h4>Supplier</h4>';
-  if (sup.limited) h += '<p class="wa-note" style="color:#ff7b7b">Limit reached. The real supplier price is not available right now. Try again later.</p>';
+  if (sup.limited) h += '<button type="button" class="wa-limit">Limit reached · tap to retry</button>';
   h += '<div class="wa-links"><a class="main" target="_blank" rel="noopener noreferrer" href="' + esc(waSafe(sup.url)) + '">' + (sup.direct ? 'Buy from supplier' : 'Search for supplier') + '</a>' +
     '<button type="button" class="wa-copy" data-t="' + esc(sup.url || '') + '" data-l="Copy supplier link">Copy supplier link</button></div></div>';
 
@@ -361,7 +362,7 @@ async function runWa(btn) {
     btn.dataset.loaded = '1';
     btn.textContent = 'Hide analysis';
   } catch (err) {
-    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
+    out.innerHTML = /limit|quota|429/i.test(err.message || '') ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
     btn.textContent = WA_LABEL;
   }
   btn.disabled = false;
@@ -372,6 +373,8 @@ document.addEventListener('click', (e) => {
   if (!t.closest) return;
   const wab = t.closest('.wa');
   if (wab) { runWa(wab); return; }
+  const wl = t.closest('.wa-limit');
+  if (wl) { const b = wl.closest('.wa-out').parentNode.querySelector(':scope > .wa'); if (b && !b.disabled) { delete b.dataset.loaded; b.click(); } return; }
   const wc = t.closest('.wa-copy');
   if (wc) { copyText(wc.dataset.t).then(() => flash(wc, 'Copied ✓', wc.dataset.l)).catch(() => flash(wc, 'Copy failed', wc.dataset.l)); return; }
   const pso = t.closest('.pso');

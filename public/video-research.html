@@ -64,6 +64,7 @@
   .wa-stat b{display:block;font-size:17px;overflow-wrap:anywhere}
   .wa-stat small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}
   .wa-note{font-size:12px;color:var(--mute);margin:8px 0 0}
+  .wa-limit{display:inline-flex;align-items:center;min-height:44px;margin:0 0 10px;padding:8px 18px;border-radius:999px;border:1px solid #8f3b42;background:#2b1b22;color:#ff6b6b;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
   .wa-links{display:flex;gap:8px;flex-wrap:wrap}
   .wa-links a,.wa-links button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
   .wa-links a.main{background:var(--accent);border-color:var(--accent);color:#05210f}
@@ -117,25 +118,6 @@
     .item{transition:border-color .15s,transform .15s}
     .item:hover{border-color:#36405a}
   }
-  /* Professional polish */
-  .idrow .rwab.lim{color:var(--bad);border-color:var(--bad);background:rgba(255,92,92,.12)}
-  .nxt{margin-top:10px}
-  .item{border-radius:18px;padding:16px}
-  .vt{font-size:16px}
-  .vact{margin-top:4px}
-  .vbtn{border-radius:14px}
-  .vact .chip{font-weight:600;border-color:var(--accent);color:var(--accent)}
-  @media (max-width:599px){
-    #go{width:100%}
-    .vact .chip{align-self:stretch}
-  }
-  @media (min-width:600px) and (max-width:819px){
-    .grid{max-width:680px;margin:0 auto}
-  }
-  @media (min-width:1500px){
-    .wrap{max-width:1440px}
-    .grid{grid-template-columns:repeat(4,1fr)}
-  }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <style>.saved-wait .wrap{visibility:hidden}</style>
@@ -169,21 +151,6 @@ function copyText(text) {
   });
 }
 function flash(btn, text, back) { btn.textContent = text; setTimeout(() => { btn.textContent = back; }, 1500); }
-
-async function runPso(b) {
-  const out = b.parentNode.querySelector('.pso-out');
-  if (!out || b.disabled) return;
-  b.disabled = true;
-  out.innerHTML = '<div class="meta">Asking AI…</div>';
-  try {
-    const j = await api('/api/research/problem?name=' + encodeURIComponent(b.dataset.name));
-    out.innerHTML = psoCard(j);
-    b.dataset.done = '1';
-  } catch (err) {
-    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not check this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + ' Tap Problem-solving to try again.</p></div>';
-  }
-  b.disabled = false;
-}
 
 function psoCard(j) {
   const s = j.score;
@@ -263,7 +230,7 @@ function waRender(d) {
   h += '</div><div class="wa-res"><div class="big"></div><p class="wa-note"></p></div><p class="wa-note">Shipping and ads per sale are rough defaults. Change them to your own numbers.</p></div>';
 
   h += '<div class="wa-box"><h4>Supplier</h4>';
-  if (sup.limited) h += '<p class="wa-note" style="color:#ff7b7b">Limit reached. The real supplier price is not available right now. Try again later.</p>';
+  if (sup.limited) h += '<button type="button" class="wa-limit">Limit reached · tap to retry</button>';
   h += '<div class="wa-links"><a class="main" target="_blank" rel="noopener noreferrer" href="' + esc(waSafe(sup.url)) + '">' + (sup.direct ? 'Buy from supplier' : 'Search for supplier') + '</a>' +
     '<button type="button" class="wa-copy" data-t="' + esc(sup.url || '') + '" data-l="Copy supplier link">Copy supplier link</button></div></div>';
 
@@ -309,9 +276,9 @@ function waCalc(box) {
 
 // run the Winning analysis for one product name and draw it into `out`
 async function waFor(btn, out, qs) {
-  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? (btn.classList.contains('rwab') ? 'Show analysis' : WA_LABEL) : 'Hide analysis'; return; }
+  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? WA_LABEL : 'Hide analysis'; return; }
   if (btn.disabled) return;
-  btn.disabled = true; btn.classList.remove('lim'); btn.textContent = 'Analysing…'; out.hidden = false;
+  btn.disabled = true; btn.textContent = 'Analysing…'; out.hidden = false;
   out.innerHTML = '<div class="meta">Checking demand, competition and price… this can take up to 40 seconds.</div>';
   try {
     const d = await api('/api/research/winning?' + qs);
@@ -321,27 +288,10 @@ async function waFor(btn, out, qs) {
     btn.dataset.loaded = '1';
     btn.textContent = 'Hide analysis';
   } catch (err) {
-    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
+    out.innerHTML = /limit|quota|429/i.test(err.message || '') ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
     btn.textContent = WA_LABEL;
-    if (btn.classList.contains('rwab')) {
-      const lim = /429|quota|exceeded|limit/i.test(err.message || '');
-      btn.textContent = lim ? 'Limit reached · tap to retry' : 'Failed · tap to retry';
-      btn.classList.add('lim');
-    }
   }
   btn.disabled = false;
-}
-
-// Analyse two products, one after the other. Stops when the limit is reached.
-async function nextTwo(b) {
-  b.disabled = true;
-  const todo = [...b.parentNode.querySelectorAll('.rwab')].filter((x) => !x.dataset.loaded && !x.disabled).slice(0, 2);
-  for (const x of todo) {
-    x.click();
-    while (x.disabled) await new Promise((r) => setTimeout(r, 500));
-    if (x.textContent.startsWith('Limit')) break;
-  }
-  b.disabled = false;
 }
 
 function card(v) {
@@ -380,10 +330,9 @@ async function doIdentify(b) {
           '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (i + 1) + '. ' + esc(name) + (p.brand ? ' (' + esc(p.brand) + ')' : '') + '</a>' +
           '<div class="meta">' + esc(price) + '</div>' +
           '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button> ' +
-          '<button class="chip rwab" type="button">Not analysed yet</button><div class="wa-out" hidden></div></div>';
+          '<button class="chip rwab" type="button">Winning analysis</button><div class="wa-out" hidden></div></div>';
       });
       if (d.lookupNote && /429|quota|exceeded|limit/i.test(d.lookupNote)) h += '<div class="meta">Limit reached. Real prices are not available right now. Links open a search.</div>';
-      h += '<button class="btn alt vbtn nxt" type="button">Analyse next 2</button><div class="meta">Each product uses some of your YouTube and Gemini limit.</div>';
       out.innerHTML = h;
     }
   } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not identify.') + '</div>'; }
@@ -416,7 +365,6 @@ document.addEventListener('click', (e) => {
   const cmb = t.closest('.cmb'); if (cmb) { doComments(cmb); return; }
   const wab = t.closest('.wab');
   if (wab) { const it = wab.closest('.item'); waFor(wab, it.querySelector(':scope > div > .wa-out'), 'q=' + encodeURIComponent(it.dataset.prod)); return; }
-  const nx = t.closest('.nxt'); if (nx) { nextTwo(nx); return; }
   const rw = t.closest('.rwab');
   if (rw) {
     const row = rw.closest('.idrow');
@@ -424,6 +372,8 @@ document.addEventListener('click', (e) => {
     if (row.dataset.cost && row.dataset.url) qs += '&cost=' + encodeURIComponent(row.dataset.cost) + '&url=' + encodeURIComponent(row.dataset.url);
     waFor(rw, row.querySelector('.wa-out'), qs); return;
   }
+  const wl = t.closest('.wa-limit');
+  if (wl) { const b = wl.closest('.wa-out').parentNode.querySelector(':scope > .wab, :scope > .rwab'); if (b && !b.disabled) { delete b.dataset.loaded; b.click(); } return; }
   const wc = t.closest('.wa-copy');
   if (wc) { copyText(wc.dataset.t).then(() => flash(wc, 'Copied ✓', wc.dataset.l)).catch(() => flash(wc, 'Copy failed', wc.dataset.l)); return; }
   const cp = t.closest('.cp');
