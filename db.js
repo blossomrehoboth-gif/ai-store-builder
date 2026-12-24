@@ -61,6 +61,14 @@ async function initDb() {
   await q('ALTER TABLE sb_shops ADD COLUMN IF NOT EXISTS refresh_expires_at TIMESTAMPTZ');
   await q('CREATE INDEX IF NOT EXISTS sb_orders_shop_idx ON sb_orders (shop)');
   await q('CREATE INDEX IF NOT EXISTS sb_product_map_shop_idx ON sb_product_map (shop)');
+  // Access diary: who read shoppers' personal details, and when. No shopper details are stored in it.
+  await q(`CREATE TABLE IF NOT EXISTS sb_access_log (
+    id SERIAL PRIMARY KEY,
+    accessed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    user_id INTEGER,
+    order_id TEXT,
+    records INTEGER NOT NULL
+  )`);
   console.log('Database tables ready.');
 }
 
@@ -274,6 +282,17 @@ function rowToOrder(r) {
   };
 }
 
+// Writes one diary line. If writing fails, the app keeps working and the error is logged.
+async function logAccess(userId, orderId, orders) {
+  const records = orders.filter((o) => o.address || (o.customerName && o.customerName !== 'Redacted')).length;
+  if (!records) return;
+  try {
+    await q('INSERT INTO sb_access_log (user_id, order_id, records) VALUES ($1, $2, $3)', [userId, orderId, records]);
+  } catch (e) {
+    console.error('Access log failed:', e.message);
+  }
+}
+
 async function insertOrder(o) {
   await q(
     `INSERT INTO sb_orders
@@ -304,12 +323,19 @@ async function getOrders(userId) {
      ORDER BY o.received_at DESC`,
     [userId]
   );
-  return r.rows.map(rowToOrder);
+  const orders = r.rows.map(rowToOrder);
+  await logAccess(userId, null, orders);
+  return orders;
 }
 
 async function getOrderById(orderId) {
   const r = await q('SELECT * FROM sb_orders WHERE order_id = $1', [String(orderId)]);
-  return r.rows[0] ? rowToOrder(r.rows[0]) : null;
+  const order = r.rows[0] ? rowToOrder(r.rows[0]) : null;
+  if (order) {
+    const owner = await q('SELECT user_id FROM sb_shops WHERE shop = $1', [order.shop]);
+    await logAccess(owner.rows[0]?.user_id ?? null, order.orderId, [order]);
+  }
+  return order;
 }
 
 async function orderBelongsToUser(orderId, userId) {
