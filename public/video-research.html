@@ -151,6 +151,21 @@ function copyText(text) {
 }
 function flash(btn, text, back) { btn.textContent = text; setTimeout(() => { btn.textContent = back; }, 1500); }
 
+async function runPso(b) {
+  const out = b.parentNode.querySelector('.pso-out');
+  if (!out || b.disabled) return;
+  b.disabled = true;
+  out.innerHTML = '<div class="meta">Asking AI…</div>';
+  try {
+    const j = await api('/api/research/problem?name=' + encodeURIComponent(b.dataset.name));
+    out.innerHTML = psoCard(j);
+    b.dataset.done = '1';
+  } catch (err) {
+    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not check this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + ' Tap Problem-solving to try again.</p></div>';
+  }
+  b.disabled = false;
+}
+
 function psoCard(j) {
   const s = j.score;
   const why = j.reason ? '<p class="psc-r">' + esc(j.reason) + '</p>' : '';
