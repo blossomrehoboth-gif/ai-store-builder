@@ -117,6 +117,23 @@
     .item{transition:border-color .15s,transform .15s}
     .item:hover{border-color:#36405a}
   }
+  /* Professional polish */
+  .item{border-radius:18px;padding:16px}
+  .vt{font-size:16px}
+  .vact{margin-top:4px}
+  .vbtn{border-radius:14px}
+  .vact .chip{font-weight:600;border-color:var(--accent);color:var(--accent)}
+  @media (max-width:599px){
+    #go{width:100%}
+    .vact .chip{align-self:stretch}
+  }
+  @media (min-width:600px) and (max-width:819px){
+    .grid{max-width:680px;margin:0 auto}
+  }
+  @media (min-width:1500px){
+    .wrap{max-width:1440px}
+    .grid{grid-template-columns:repeat(4,1fr)}
+  }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <style>.saved-wait .wrap{visibility:hidden}</style>
