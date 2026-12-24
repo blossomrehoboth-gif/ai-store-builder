@@ -118,6 +118,8 @@
     .item:hover{border-color:#36405a}
   }
   /* Professional polish */
+  .idrow .rwab.lim{color:var(--bad);border-color:var(--bad);background:rgba(255,92,92,.12)}
+  .nxt{margin-top:10px}
   .item{border-radius:18px;padding:16px}
   .vt{font-size:16px}
   .vact{margin-top:4px}
@@ -307,9 +309,9 @@ function waCalc(box) {
 
 // run the Winning analysis for one product name and draw it into `out`
 async function waFor(btn, out, qs) {
-  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? WA_LABEL : 'Hide analysis'; return; }
+  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? (btn.classList.contains('rwab') ? 'Show analysis' : WA_LABEL) : 'Hide analysis'; return; }
   if (btn.disabled) return;
-  btn.disabled = true; btn.textContent = 'Analysing…'; out.hidden = false;
+  btn.disabled = true; btn.classList.remove('lim'); btn.textContent = 'Analysing…'; out.hidden = false;
   out.innerHTML = '<div class="meta">Checking demand, competition and price… this can take up to 40 seconds.</div>';
   try {
     const d = await api('/api/research/winning?' + qs);
@@ -321,8 +323,25 @@ async function waFor(btn, out, qs) {
   } catch (err) {
     out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
     btn.textContent = WA_LABEL;
+    if (btn.classList.contains('rwab')) {
+      const lim = /429|quota|exceeded|limit/i.test(err.message || '');
+      btn.textContent = lim ? 'Limit reached · tap to retry' : 'Failed · tap to retry';
+      btn.classList.add('lim');
+    }
   }
   btn.disabled = false;
+}
+
+// Analyse two products, one after the other. Stops when the limit is reached.
+async function nextTwo(b) {
+  b.disabled = true;
+  const todo = [...b.parentNode.querySelectorAll('.rwab')].filter((x) => !x.dataset.loaded && !x.disabled).slice(0, 2);
+  for (const x of todo) {
+    x.click();
+    while (x.disabled) await new Promise((r) => setTimeout(r, 500));
+    if (x.textContent.startsWith('Limit')) break;
+  }
+  b.disabled = false;
 }
 
 function card(v) {
@@ -361,9 +380,10 @@ async function doIdentify(b) {
           '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (i + 1) + '. ' + esc(name) + (p.brand ? ' (' + esc(p.brand) + ')' : '') + '</a>' +
           '<div class="meta">' + esc(price) + '</div>' +
           '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button> ' +
-          '<button class="chip rwab" type="button">Winning analysis</button><div class="wa-out" hidden></div></div>';
+          '<button class="chip rwab" type="button">Not analysed yet</button><div class="wa-out" hidden></div></div>';
       });
       if (d.lookupNote && /429|quota|exceeded|limit/i.test(d.lookupNote)) h += '<div class="meta">Limit reached. Real prices are not available right now. Links open a search.</div>';
+      h += '<button class="btn alt vbtn nxt" type="button">Analyse next 2</button><div class="meta">Each product uses some of your YouTube and Gemini limit.</div>';
       out.innerHTML = h;
     }
   } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not identify.') + '</div>'; }
@@ -396,6 +416,7 @@ document.addEventListener('click', (e) => {
   const cmb = t.closest('.cmb'); if (cmb) { doComments(cmb); return; }
   const wab = t.closest('.wab');
   if (wab) { const it = wab.closest('.item'); waFor(wab, it.querySelector(':scope > div > .wa-out'), 'q=' + encodeURIComponent(it.dataset.prod)); return; }
+  const nx = t.closest('.nxt'); if (nx) { nextTwo(nx); return; }
   const rw = t.closest('.rwab');
   if (rw) {
     const row = rw.closest('.idrow');
