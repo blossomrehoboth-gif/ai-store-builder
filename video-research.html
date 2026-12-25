@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winner video research</title>
+<style>
+  :root{--bg:#0d0f14;--bg2:#12151c;--panel:#171a22;--panel2:#1d212b;--line:#272c38;--text:#eceef4;--mute:#8d95a8;--accent:#2ecc71;--accent2:#27b863;--link:#6cb6ff;--bad:#ff5c5c;--r:14px;--shadow:0 6px 22px rgba(0,0,0,.35)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:radial-gradient(1200px 500px at 50% -150px,#1a2a22 0,transparent 70%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 calc(70px + env(safe-area-inset-bottom))}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+  .nav{position:sticky;top:0;z-index:5;background:rgba(13,15,20,.85);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav .wrap{display:flex;align-items:center;min-height:52px}
+  .nav a{color:var(--accent);text-decoration:none;font-weight:700;padding:10px 0}
+  h1{font-size:26px;line-height:1.2;margin:0;padding:20px 0 4px;letter-spacing:-.01em}
+  .sub{margin:0 0 14px;color:var(--mute);font-size:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 12px}
+  input[type=text]{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:12px;border-radius:12px;font-size:16px}
+  .btn{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#05210f;border:0;border-radius:12px;padding:13px 18px;font-weight:700;cursor:pointer;font-size:15px;min-height:46px;transition:transform .1s,filter .15s,opacity .15s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.6;cursor:default}
+  .btn.alt{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:9px 15px;cursor:pointer;font-size:14px;min-height:42px;transition:border-color .15s,color .15s}
+  .chip.on{border-color:var(--accent);color:var(--accent)}
+  #go{flex:1;font-size:16px}
+  #status{padding:2px 0 12px;color:var(--mute);font-size:14px}
+  #status:empty{display:none}
+  #status.err{color:var(--bad)}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;padding:0 0 28px}
+  .item{display:flex;flex-wrap:wrap;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);min-width:0}
+  .vthumb{width:96px;height:96px;object-fit:cover;border-radius:12px;background:#222;flex-shrink:0}
+  .vinfo{min-width:0;flex:1}
+  .vt{color:var(--link);text-decoration:none;font-weight:600;font-size:15px;line-height:1.35;display:block;margin-bottom:2px;overflow-wrap:anywhere}
+  .vact{flex:0 0 100%;display:flex;flex-direction:column;gap:8px}
+  .vact .chip{align-self:flex-start}
+  .vbtn{width:100%}
+  .meta{font-size:13px;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
+  .meta b{color:var(--text)}
+  .badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:#232834;margin-right:6px;color:var(--text)}
+  .score{color:var(--accent);font-weight:700}
+  .cp{margin-top:8px}
+  .full{grid-column:1/-1}
+  .psc{margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2)}
+  .psc.hi{border-color:var(--accent)} .psc.mid{border-color:#f1c40f} .psc.lo{border-color:#e67e22} .psc.bad{border-color:var(--bad)}
+  .psc-n{font-size:22px;font-weight:800} .psc-n small{font-size:13px;color:var(--mute)}
+  .psc-t{font-weight:700}
+  .psc-bar{display:flex;gap:3px;margin:6px 0}
+  .psc-bar i{flex:1;height:6px;border-radius:3px;background:#2a2f3a}
+  .psc-bar i.on{background:var(--accent)}
+  .psc-r{margin:4px 0;font-size:13px}
+  .psc-f{font-size:12px;color:var(--mute)}
+  #pickbar{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border-top:1px solid var(--line);padding:10px 14px}
+  .wa-out{margin-top:8px}
+  .wa-box{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+  .wa-box h4{margin:0 0 8px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+  .wa-score{font-size:28px;font-weight:800}.wa-score small{font-size:12px;color:var(--mute)}
+  .wa-pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);margin-left:8px}
+  .wa-pill.good{color:#2ecc71;border-color:#2ecc71}.wa-pill.mid{color:#f1c40f;border-color:#f1c40f}.wa-pill.bad{color:#ff5c5c;border-color:#ff5c5c}
+  .wa-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+  .wa-stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+  .wa-stat span{display:block;font-size:11px;text-transform:uppercase;color:var(--mute)}
+  .wa-stat b{display:block;font-size:17px;overflow-wrap:anywhere}
+  .wa-stat small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}
+  .wa-note{font-size:12px;color:var(--mute);margin:8px 0 0}
+  .wa-links{display:flex;gap:8px;flex-wrap:wrap}
+  .wa-links a,.wa-links button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+  .wa-links a.main{background:var(--accent);border-color:var(--accent);color:#05210f}
+  .wa-calc{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .wa-calc label{font-size:12px;color:var(--mute)}
+  .wa-calc input{width:100%;margin-top:4px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px;font-size:16px}
+  .wa-res{margin-top:10px;padding:10px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+  .wa-res .big{font-size:18px;font-weight:800}.wa-res .pos{color:#2ecc71}.wa-res .neg{color:#ff5c5c}
+  .wa-vid{display:flex;gap:8px;margin-top:8px;color:var(--text);text-decoration:none;font-size:12px}
+  .wa-vid img{width:88px;height:50px;object-fit:cover;border-radius:6px}
+  .idrow{padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+  .idrow a{color:var(--link);text-decoration:none;font-weight:600;overflow-wrap:anywhere}
+  .cm{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .cm:first-child{border-top:0}
+  .cm small{color:var(--mute)}
+
+  /* Phones: very small screens */
+  @media (max-width:380px){
+    .wrap{padding:0 12px}
+    h1{font-size:22px}
+    .vthumb{width:80px;height:80px}
+    .wa-grid,.wa-calc{grid-template-columns:1fr}
+  }
+  /* Large phones and small tablets */
+  @media (min-width:600px){
+    .wrap{padding:0 24px}
+    h1{font-size:30px;padding-top:28px}
+    .vthumb{width:112px;height:112px}
+    .vact{flex-direction:row;flex-wrap:wrap}
+    .vact .chip{flex:0 0 auto}
+    .vbtn{width:auto;flex:1 1 160px}
+    .wa-grid{grid-template-columns:repeat(3,1fr)}
+    .wa-calc{grid-template-columns:repeat(3,1fr)}
+  }
+  /* Tablets: two cards per row */
+  @media (min-width:820px){
+    .grid{grid-template-columns:repeat(2,1fr);gap:18px;align-items:start}
+    .row{max-width:560px}
+    .wa-grid,.wa-calc{grid-template-columns:repeat(2,1fr)}
+  }
+  /* Laptops and desktops: three cards per row */
+  @media (min-width:1180px){
+    .grid{grid-template-columns:repeat(3,1fr)}
+    h1{font-size:34px}
+  }
+  /* Mouse devices only: hover effects */
+  @media (hover:hover){
+    .btn:hover:not(:disabled){filter:brightness(1.08)}
+    .chip:hover,.wa-links a:hover,.wa-links button:hover{border-color:var(--accent)}
+    .vt:hover,.idrow a:hover{text-decoration:underline}
+    .item{transition:border-color .15s,transform .15s}
+    .item:hover{border-color:#36405a}
+  }
+  /* Professional polish */
+  .idrow .rwab.lim{color:var(--bad);border-color:var(--bad);background:rgba(255,92,92,.12)}
+  .nxt{margin-top:10px}
+  .item{border-radius:18px;padding:16px}
+  .vt{font-size:16px}
+  .vact{margin-top:4px}
+  .vbtn{border-radius:14px}
+  .vact .chip{font-weight:600;border-color:var(--accent);color:var(--accent)}
+  @media (max-width:599px){
+    #go{width:100%}
+    .vact .chip{align-self:stretch}
+  }
+  @media (min-width:600px) and (max-width:819px){
+    .grid{max-width:680px;margin:0 auto}
+  }
+  @media (min-width:1500px){
+    .wrap{max-width:1440px}
+    .grid{grid-template-columns:repeat(4,1fr)}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>.saved-wait .wrap{visibility:hidden}</style>
+<script>if(/[?&]saved=/.test(location.search)){document.documentElement.classList.add('saved-wait');document.addEventListener('DOMContentLoaded',function(){document.documentElement.classList.remove('saved-wait')})}</script>
+</head>
+<body>
+<div class="nav"><div class="wrap"><a href="/dashboard">&larr; Dashboard</a></div></div>
+<div class="wrap">
+<h1>Winner video research</h1>
+<p class="sub">Find product videos that are taking off on YouTube.</p>
+<div class="row"><button class="btn" id="go">Trending products (YouTube videos)</button></div>
+<div id="status">Tap the button. It can take up to a minute.</div>
+<div class="grid" id="out"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const picked = new Map();
+let current = [];
+
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy') ? resolve() : reject(); } catch (e) { reject(e); }
+    document.body.removeChild(t);
+  });
+}
+function flash(btn, text, back) { btn.textContent = text; setTimeout(() => { btn.textContent = back; }, 1500); }
+
+async function runPso(b) {
+  const out = b.parentNode.querySelector('.pso-out');
+  if (!out || b.disabled) return;
+  b.disabled = true;
+  out.innerHTML = '<div class="meta">Asking AI…</div>';
+  try {
+    const j = await api('/api/research/problem?name=' + encodeURIComponent(b.dataset.name));
+    out.innerHTML = psoCard(j);
+    b.dataset.done = '1';
+  } catch (err) {
+    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not check this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + ' Tap Problem-solving to try again.</p></div>';
+  }
+  b.disabled = false;
+}
+
+function psoCard(j) {
+  const s = j.score;
+  const why = j.reason ? '<p class="psc-r">' + esc(j.reason) + '</p>' : '';
+  const foot = '<div class="psc-f">AI opinion from the name only, not sales data.</div>';
+  if (s == null) return '<div class="psc"><div class="psc-t">Not enough to judge</div>' + (why || '<p class="psc-r">The name is too vague to tell what problem it solves.</p>') + foot + '</div>';
+  const tier = s >= 7 ? 'hi' : s >= 4 ? 'mid' : 'lo';
+  const label = s >= 7 ? 'Solves a real problem' : s >= 4 ? 'Solves part of a problem' : 'Weak problem solver';
+  let bar = ''; for (let i = 1; i <= 10; i++) bar += '<i' + (i <= s ? ' class="on"' : '') + '></i>';
+  return '<div class="psc ' + tier + '"><div class="psc-n">' + s + '<small>/10</small></div><div class="psc-t">' + label + '</div><div class="psc-bar">' + bar + '</div>' + why + foot + '</div>';
+}
+
+async function api(url) {
+  const r = await fetch(url);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
+  return j;
+}
+
+
+const num = (n) => Number(n || 0).toLocaleString();
+const vm = (n) => '$' + Number(n).toFixed(2);
+
+function scoreLine(v) {
+  const vpd = Number(v.viewsPerDay), views = Number(v.views);
+  if (!(vpd > 0) || !(views > 0)) return '<div class="meta">Score: not enough data</div>';
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const demand = 20 * clamp(Math.log10(vpd) / 5.3);
+  const age = (Date.now() - new Date(v.publishedAt).getTime()) / 86400000;
+  const fresh = isFinite(age) ? clamp(1 - age / 60) : null;
+  const eng = v.likes != null ? clamp((Number(v.likes) / views) / 0.03) : null;
+  let mom = null;
+  if (fresh != null && eng != null) mom = 15 * (0.6 * fresh + 0.4 * eng);
+  else if (fresh != null) mom = 15 * fresh;
+  else if (eng != null) mom = 15 * eng;
+  if (mom == null) return '<div class="meta">Score: not enough data · demand ' + Math.round(demand) + '/20</div>';
+  const sc = Math.round((demand + mom) / 35 * 100);
+  return '<div class="meta">Score <span class="score">' + sc + '/100</span> · demand ' + Math.round(demand) + '/20 · momentum ' + Math.round(mom) + '/15</div>';
+}
+
+// ---- Winning analysis (from Winner Finder: price, profit, demand, competition, trend, ads, AI description) ----
+const WA_LABEL = 'Winning analysis';
+const waMoney = (n) => { n = Number(n) || 0; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toFixed(2); };
+const waShort = (n) => { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n); };
+const waSafe = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '#');
+const waCls = (v) => (v === 'Winning' ? 'good' : v === 'Worth testing' ? 'mid' : 'bad');
+const waLabel = (v) => (v === 'Winning' ? 'Winner' : v === 'Worth testing' ? 'Maybe' : v === 'Risky' ? 'Skip' : (v || ''));
+function waStat(l, v, sub) { return '<div class="wa-stat"><span>' + esc(l) + '</span><b>' + esc(v) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>'; }
+
+function waRender(d) {
+  let h = '<div class="wa-box">';
+  if (d.score != null) h += '<div><span class="wa-score">' + esc(d.score) + '<small> / 100</small></span><span class="wa-pill ' + waCls(d.verdict) + '">★ ' + esc(waLabel(d.verdict)) + '</span></div><p class="wa-note">Mix of demand, profit margin, trend and competition.</p>';
+  else h += '<p class="wa-note">Not enough data for an overall score. See the details below.</p>';
+  const sup = d.supplier || {}, est = !!sup.estimated;
+  h += '<div class="wa-grid">';
+  h += waStat('Supplier price', sup.cost ? (est ? '~' : '') + waMoney(sup.cost) : 'Not found', est ? 'AI estimate. Open the link to check' : sup.direct ? 'From the supplier' : 'Open the link to check');
+  h += waStat('Selling price', d.sell ? (est ? '~' : '') + waMoney(d.sell) : '-', d.sellWhy || (d.sell ? 'Suggested by rule' : 'Type your own below'));
+  h += waStat('Profit per sale', d.profit ? waMoney(d.profit.profit) : '-', d.profit ? d.profit.margin + '% margin after shipping, fees and ads' : 'Needs a supplier price');
+  if (d.demand) {
+    const o = d.demand.sold != null ? waShort(d.demand.sold) + ' orders' + (d.demand.rating ? ' · ★ ' + d.demand.rating : '') : '';
+    const v = waShort(d.demand.totalViews) + ' video views · ' + d.demand.recent + ' of ' + d.demand.videos + ' videos are new';
+    const sub = d.demand.method === 'both' ? o + '. ' + v : d.demand.method === 'youtube' ? v : d.demand.method === 'orders' ? o + ' (lifetime, from the supplier)' : 'AI estimate';
+    h += waStat('Demand', d.demand.score + ' / 100 · ' + d.demand.label, sub);
+  } else h += waStat('Demand', '-', 'Not enough data');
+  const lv = (d.competition && d.competition.level) || 'medium';
+  h += waStat('Competition', lv.charAt(0).toUpperCase() + lv.slice(1), d.competition && d.competition.why);
+  const ts = d.trend && d.trend.status;
+  h += waStat('Trend', ts === 'rising' ? 'Rising ↑' : ts === 'cooling' ? 'Cooling ↓' : ts === 'steady' ? 'Steady →' : 'Unknown', d.trend && d.trend.why);
+  h += '</div></div>';
+
+  h += '<div class="wa-box"><h4>Profit calculator</h4><div class="wa-calc" data-fee="' + esc((d.defaults && d.defaults.feePct) != null ? d.defaults.feePct : 2.9) + '" data-fixed="' + esc((d.defaults && d.defaults.feeFixed) != null ? d.defaults.feeFixed : 0.3) + '">';
+  const dfl = d.defaults || {};
+  [['Selling price ($)', 'sell', d.sell || ''], ['Supplier price ($)', 'cost', sup.cost || ''], ['Shipping ($)', 'ship', dfl.shipping != null ? dfl.shipping : 4],
+   ['Ads per sale ($)', 'ads', d.profit ? d.profit.ads : ''], ['Fees (%)', 'fee', dfl.feePct != null ? dfl.feePct : 2.9], ['Number of sales', 'qty', 10]].forEach((f) => {
+    h += '<label>' + esc(f[0]) + '<input type="number" inputmode="decimal" step="0.01" min="0" data-k="' + f[1] + '" value="' + esc(f[2]) + '"></label>';
+  });
+  h += '</div><div class="wa-res"><div class="big"></div><p class="wa-note"></p></div><p class="wa-note">Shipping and ads per sale are rough defaults. Change them to your own numbers.</p></div>';
+
+  h += '<div class="wa-box"><h4>Supplier</h4>';
+  if (sup.limited) h += '<p class="wa-note" style="color:#ff7b7b">Limit reached. The real supplier price is not available right now. Try again later.</p>';
+  h += '<div class="wa-links"><a class="main" target="_blank" rel="noopener noreferrer" href="' + esc(waSafe(sup.url)) + '">' + (sup.direct ? 'Buy from supplier' : 'Search for supplier') + '</a>' +
+    '<button type="button" class="wa-copy" data-t="' + esc(sup.url || '') + '" data-l="Copy supplier link">Copy supplier link</button></div></div>';
+
+  h += '<div class="wa-box"><h4>Ad examples</h4><div class="wa-links">' + ((d.ads && d.ads.links) || []).map((l) => '<a target="_blank" rel="noopener noreferrer" href="' + esc(waSafe(l.url)) + '">' + esc(l.name) + '</a>').join('') + '</div>';
+  ((d.ads && d.ads.videos) || []).forEach((x) => {
+    h += '<a class="wa-vid" target="_blank" rel="noopener noreferrer" href="' + esc(waSafe(x.url)) + '">' + (x.thumb ? '<img src="' + esc(waSafe(x.thumb)) + '" alt="" loading="lazy">' : '') + '<div><b>' + esc(x.title) + '</b><br><span style="color:var(--mute)">' + esc(x.channel) + ' · ' + waShort(x.views) + ' views</span></div></a>';
+  });
+  h += '<p class="wa-note">The buttons open live Facebook and TikTok searches for this product. The videos are the fastest-growing YouTube videos about it, good for ad ideas.</p></div>';
+
+  h += '<div class="wa-box"><h4>AI product description</h4>';
+  if (d.description) {
+    const txt = d.description.headline + '\n\n' + d.description.text + ((d.description.bullets || []).length ? '\n\n' + d.description.bullets.map((b) => '- ' + b).join('\n') : '');
+    h += '<div><b>' + esc(d.description.headline) + '</b><p style="margin:6px 0">' + esc(d.description.text) + '</p>' +
+      ((d.description.bullets || []).length ? '<ul style="margin:0 0 8px;padding-left:18px">' + d.description.bullets.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>' : '') + '</div>' +
+      '<div class="wa-links"><button type="button" class="wa-copy" data-t="' + esc(txt) + '" data-l="Copy description">Copy description</button></div><p class="wa-note">Check it against the real product before you publish it.</p>';
+  } else h += '<p class="wa-note">The AI could not write a description this time. Try again in a minute.</p>';
+  h += '</div>';
+  (d.notes || []).forEach((n) => {
+    if (sup.limited && /limit reached|switched off/i.test(n)) return;
+    h += '<p class="wa-note">' + esc(String(n).replace(/AliExpress\s*/gi, '')) + '</p>';
+  });
+  return h;
+}
+
+function waCalc(box) {
+  const c = box.querySelector('.wa-calc');
+  if (!c) return;
+  const g = (k) => parseFloat(c.querySelector('[data-k="' + k + '"]').value) || 0;
+  const fixed = parseFloat(c.dataset.fixed) || 0;
+  const big = box.querySelector('.wa-res .big'), note = box.querySelector('.wa-res .wa-note');
+  function upd() {
+    const s = g('sell'), co = g('cost'), sh = g('ship'), ad = g('ads'), fp = g('fee'), q = g('qty');
+    if (!(s > 0) || !(co > 0)) { big.className = 'big'; big.textContent = 'Enter the selling price and supplier price'; note.textContent = 'Your profit per sale will show here.'; return; }
+    const fees = s * fp / 100 + fixed, p = s - co - sh - ad - fees, spend = co + sh + ad;
+    big.className = 'big ' + (p >= 0 ? 'pos' : 'neg');
+    big.textContent = waMoney(p) + ' profit per sale';
+    note.textContent = 'Margin ' + (p / s * 100).toFixed(1) + '% · Return on spend ' + (spend > 0 ? (p / spend * 100).toFixed(0) : '0') + '% · Fees ' + waMoney(fees) + ' · ' + q + ' sales = ' + waMoney(p * q);
+  }
+  c.querySelectorAll('input').forEach((i) => i.addEventListener('input', upd));
+  upd();
+}
+
+
+// run the Winning analysis for one product name and draw it into `out`
+async function waFor(btn, out, qs) {
+  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? (btn.classList.contains('rwab') ? 'Show analysis' : WA_LABEL) : 'Hide analysis'; return; }
+  if (btn.disabled) return;
+  btn.disabled = true; btn.classList.remove('lim'); btn.textContent = 'Analysing…'; out.hidden = false;
+  out.innerHTML = '<div class="meta">Checking demand, competition and price… this can take up to 40 seconds.</div>';
+  try {
+    const d = await api('/api/research/winning?' + qs);
+    if (d.error || !d.product) throw new Error(d.error || 'Could not analyse this product.');
+    out.innerHTML = waRender(d);
+    waCalc(out);
+    btn.dataset.loaded = '1';
+    btn.textContent = 'Hide analysis';
+  } catch (err) {
+    out.innerHTML = '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
+    btn.textContent = WA_LABEL;
+    if (btn.classList.contains('rwab')) {
+      const lim = /429|quota|exceeded|limit/i.test(err.message || '');
+      btn.textContent = lim ? 'Limit reached · tap to retry' : 'Failed · tap to retry';
+      btn.classList.add('lim');
+    }
+  }
+  btn.disabled = false;
+}
+
+// Analyse two products, one after the other. Stops when the limit is reached.
+async function nextTwo(b) {
+  b.disabled = true;
+  const todo = [...b.parentNode.querySelectorAll('.rwab')].filter((x) => !x.dataset.loaded && !x.disabled).slice(0, 2);
+  for (const x of todo) {
+    x.click();
+    while (x.disabled) await new Promise((r) => setTimeout(r, 500));
+    if (x.textContent.startsWith('Limit')) break;
+  }
+  b.disabled = false;
+}
+
+function card(v) {
+  const prod = v.product ? String(v.product).split(',')[0] : '';
+  return '<div class="item" data-id="' + esc(v.id) + '" data-prod="' + esc(prod) + '">' +
+    (v.thumb ? '<img class="vthumb" src="' + esc(v.thumb) + '" alt="" loading="lazy">' : '') +
+    '<div class="vinfo"><a class="vt" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>' +
+    '<div class="meta">' + esc(v.channel) + '</div>' +
+    (prod ? '<div class="meta"><b>Product:</b> ' + esc(prod) + '</div>' : '') +
+    '<div class="meta">' + num(v.views) + ' views' + (v.likes != null ? ' · ' + num(v.likes) + ' likes' : '') + (v.comments != null ? ' · ' + num(v.comments) + ' comments' : '') + ' · about ' + num(v.viewsPerDay) + ' per day · ' + esc((v.publishedAt || '').slice(0, 10)) + '</div>' +
+    scoreLine(v) + '</div>' +
+    '<div class="vact">' +
+    (prod ? '<button class="chip pso" type="button" data-name="' + esc(prod) + '">Problem-solving</button><div class="pso-out"></div>' : '') +
+    '<button class="btn vbtn idb" type="button">Identify product</button><div class="id-out"></div>' +
+    '<button class="btn alt vbtn cmb" type="button">Positive comments</button><div class="cm-out"></div>' +
+    (prod ? '<button class="btn alt vbtn wab" type="button">Winning analysis</button><div class="wa-out" hidden></div>' : '') +
+    '</div></div>';
+}
+
+async function doIdentify(b) {
+  const item = b.closest('.item'), out = item.querySelector('.id-out');
+  if (b.disabled) return;
+  b.disabled = true; b.textContent = 'Identifying…';
+  out.innerHTML = '<div class="meta">Identifying the product… this can take up to 30 seconds.</div>';
+  try {
+    const d = await api('/api/research/identify?id=' + encodeURIComponent(item.dataset.id));
+    if (!d.product) { out.innerHTML = '<div class="meta">' + esc(d.reason || 'No physical product found in this video.') + '</div>'; }
+    else {
+      const list = (d.products && d.products.length) ? d.products : [d];
+      let h = '<div class="meta"><b>' + list.length + ' product' + (list.length === 1 ? '' : 's') + ' found</b></div>';
+      list.forEach((p, i) => {
+        const name = p.product || '';
+        const url = p.aliUrl || ('https://www.aliexpress.com/wholesale?SearchText=' + encodeURIComponent(name));
+        const price = Number(p.cost) > 0 ? 'Cost ' + vm(p.cost) + (Number(p.sell) > 0 ? ' · Sell ~' + vm(p.sell) : '') : 'Opens a search';
+        h += '<div class="idrow" data-name="' + esc(name) + '" data-cost="' + esc(Number(p.cost) > 0 ? p.cost : '') + '" data-url="' + esc(/aliexpress\.com\/item/.test(url) ? url : '') + '">' +
+          '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (i + 1) + '. ' + esc(name) + (p.brand ? ' (' + esc(p.brand) + ')' : '') + '</a>' +
+          '<div class="meta">' + esc(price) + '</div>' +
+          '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button> ' +
+          '<button class="chip rwab" type="button">Not analysed yet</button><div class="wa-out" hidden></div></div>';
+      });
+      if (d.lookupNote && /429|quota|exceeded|limit/i.test(d.lookupNote)) h += '<div class="meta">Limit reached. Real prices are not available right now. Links open a search.</div>';
+      h += '<button class="btn alt vbtn nxt" type="button">Analyse next 2</button><div class="meta">Each product uses some of your YouTube and Gemini limit.</div>';
+      out.innerHTML = h;
+    }
+  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not identify.') + '</div>'; }
+  b.disabled = false; b.textContent = 'Identify product';
+}
+
+async function doComments(b) {
+  const item = b.closest('.item'), out = item.querySelector('.cm-out');
+  if (b.disabled) return;
+  b.disabled = true; b.textContent = 'Reading comments…';
+  out.innerHTML = '<div class="meta">Reading the comments…</div>';
+  try {
+    const d = await api('/api/research/video-comments?id=' + encodeURIComponent(item.dataset.id));
+    const list = d.comments || [];
+    if (!list.length) out.innerHTML = '<div class="meta">' + esc(d.note || 'No positive comments found on this video.') + '</div>';
+    else {
+      out.innerHTML = '<div class="psc"><div class="psc-t">' + list.length + ' positive comment' + (list.length === 1 ? '' : 's') + (d.read ? ' <small style="color:var(--mute)">out of ' + d.read + ' read</small>' : '') + '</div>' +
+        list.map((c) => '<div class="cm"><div>' + esc(c.text) + '</div><small>' + esc(c.author || '') + (c.likes ? ' · ' + c.likes + ' like' + (c.likes === 1 ? '' : 's') : '') + (c.when ? ' · ' + esc(c.when) : '') + '</small></div>').join('') +
+        (d.method === 'words' ? '<div class="psc-f">Picked with a simple word check because the AI was busy.</div>' : '') + '</div>';
+    }
+  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not load the comments.') + '</div>'; }
+  b.disabled = false; b.textContent = 'Positive comments';
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (!t.closest) return;
+  const pso = t.closest('.pso'); if (pso) { runPso(pso); return; }
+  const idb = t.closest('.idb'); if (idb) { doIdentify(idb); return; }
+  const cmb = t.closest('.cmb'); if (cmb) { doComments(cmb); return; }
+  const wab = t.closest('.wab');
+  if (wab) { const it = wab.closest('.item'); waFor(wab, it.querySelector(':scope > div > .wa-out'), 'q=' + encodeURIComponent(it.dataset.prod)); return; }
+  const nx = t.closest('.nxt'); if (nx) { nextTwo(nx); return; }
+  const rw = t.closest('.rwab');
+  if (rw) {
+    const row = rw.closest('.idrow');
+    let qs = 'q=' + encodeURIComponent(row.dataset.name);
+    if (row.dataset.cost && row.dataset.url) qs += '&cost=' + encodeURIComponent(row.dataset.cost) + '&url=' + encodeURIComponent(row.dataset.url);
+    waFor(rw, row.querySelector('.wa-out'), qs); return;
+  }
+  const wc = t.closest('.wa-copy');
+  if (wc) { copyText(wc.dataset.t).then(() => flash(wc, 'Copied ✓', wc.dataset.l)).catch(() => flash(wc, 'Copy failed', wc.dataset.l)); return; }
+  const cp = t.closest('.cp');
+  if (cp) { copyText(cp.dataset.url).then(() => flash(cp, 'Copied', 'Copy link')).catch(() => flash(cp, 'Copy failed', 'Copy link')); }
+});
+
+$('go').addEventListener('click', async () => {
+  const b = $('go');
+  if (b.disabled) return;
+  b.disabled = true;
+  $('status').className = '';
+  $('status').textContent = 'Searching for product videos… this can take up to a minute.';
+  $('out').innerHTML = '';
+  try {
+    const j = await api('/api/research/youtube-viral');
+    const list = j.videos || [];
+    if (!list.length) { $('status').textContent = j.note || 'No videos found. Try again in a few minutes.'; }
+    else {
+      $('status').textContent = '';
+      $('out').innerHTML = list.map(card).join('');
+    }
+  } catch (e) {
+    $('status').className = 'err';
+    $('status').textContent = 'Error: ' + e.message;
+  }
+  b.disabled = false;
+});
+</script>
+<script src="/saved-list.js"></script>
+</body>
+</html>
