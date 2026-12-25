@@ -65,6 +65,9 @@
   .wa-stat small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}
   .wa-note{font-size:12px;color:var(--mute);margin:8px 0 0}
   .wa-limit{display:inline-flex;align-items:center;min-height:44px;margin:0 0 10px;padding:8px 18px;border-radius:999px;border:1px solid #8f3b42;background:#2b1b22;color:#ff6b6b;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .idrow:has(> .wa-out > .wa-limit:only-child){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .idrow:has(> .wa-out > .wa-limit:only-child) > .rwab{flex:1 1 140px;width:auto}
+  .wa-out > .wa-limit:only-child{margin:0}
   .wa-links{display:flex;gap:8px;flex-wrap:wrap}
   .wa-links a,.wa-links button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
   .wa-links a.main{background:var(--accent);border-color:var(--accent);color:#05210f}
@@ -163,6 +166,7 @@ function psoCard(j) {
   return '<div class="psc ' + tier + '"><div class="psc-n">' + s + '<small>/10</small></div><div class="psc-t">' + label + '</div><div class="psc-bar">' + bar + '</div>' + why + foot + '</div>';
 }
 
+const isLimit = (m) => /limit|quota|exceeded|429/i.test(String(m || ''));
 async function api(url) {
   const r = await fetch(url);
   const j = await r.json().catch(() => ({}));
@@ -249,7 +253,7 @@ function waRender(d) {
   } else h += '<p class="wa-note">The AI could not write a description this time. Try again in a minute.</p>';
   h += '</div>';
   (d.notes || []).forEach((n) => {
-    if (sup.limited && /limit reached|switched off/i.test(n)) return;
+    if (isLimit(n) || (sup.limited && /switched off/i.test(n))) return;
     h += '<p class="wa-note">' + esc(String(n).replace(/AliExpress\s*/gi, '')) + '</p>';
   });
   return h;
@@ -276,9 +280,10 @@ function waCalc(box) {
 
 // run the Winning analysis for one product name and draw it into `out`
 async function waFor(btn, out, qs) {
-  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = out.hidden ? WA_LABEL : 'Hide analysis'; return; }
+  const name = btn.dataset.label;
+  if (btn.dataset.loaded) { out.hidden = !out.hidden; btn.textContent = name || (out.hidden ? WA_LABEL : 'Hide analysis'); return; }
   if (btn.disabled) return;
-  btn.disabled = true; btn.textContent = 'Analysing…'; out.hidden = false;
+  btn.disabled = true; btn.textContent = name || 'Analysing…'; out.hidden = false;
   out.innerHTML = '<div class="meta">Checking demand, competition and price… this can take up to 40 seconds.</div>';
   try {
     const d = await api('/api/research/winning?' + qs);
@@ -286,10 +291,10 @@ async function waFor(btn, out, qs) {
     out.innerHTML = waRender(d);
     waCalc(out);
     btn.dataset.loaded = '1';
-    btn.textContent = 'Hide analysis';
+    btn.textContent = name || 'Hide analysis';
   } catch (err) {
-    out.innerHTML = /limit|quota|429/i.test(err.message || '') ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
-    btn.textContent = WA_LABEL;
+    out.innerHTML = isLimit(err.message) ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
+    btn.textContent = name || WA_LABEL;
   }
   btn.disabled = false;
 }
@@ -307,8 +312,42 @@ function card(v) {
     (prod ? '<button class="chip pso" type="button" data-name="' + esc(prod) + '">Problem-solving</button><div class="pso-out"></div>' : '') +
     '<button class="btn vbtn idb" type="button">Identify product</button><div class="id-out"></div>' +
     '<button class="btn alt vbtn cmb" type="button">Positive comments</button><div class="cm-out"></div>' +
-    (prod ? '<button class="btn alt vbtn wab" type="button">Winning analysis</button><div class="wa-out" hidden></div>' : '') +
+    '<button class="btn alt vbtn wab" type="button">Winning analysis</button><div class="all-out"></div>' +
     '</div></div>';
+}
+
+// one lookup per video, shared by Identify product and Winning analysis
+async function identify(item) {
+  if (item.found) return item.found;
+  const d = await api('/api/research/identify?id=' + encodeURIComponent(item.dataset.id));
+  if (d.product) item.found = d;
+  return d;
+}
+
+// Winning analysis on a video: list every product in it. Tap a name for its full analysis.
+async function doAll(b) {
+  const item = b.closest('.item'), out = item.querySelector('.all-out');
+  if (b.disabled) return;
+  if (out.dataset.loaded) { out.hidden = !out.hidden; b.textContent = out.hidden ? WA_LABEL : 'Hide analysis'; return; }
+  b.disabled = true; b.textContent = 'Finding products…';
+  out.innerHTML = '';
+  let label = WA_LABEL;
+  try {
+    const d = await identify(item);
+    if (!d.product) out.innerHTML = isLimit(d.reason) ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="meta">' + esc(d.reason || 'No physical product found in this video.') + '</div>';
+    else {
+      const list = (d.products && d.products.length) ? d.products : [d];
+      out.innerHTML = list.map((p, i) => {
+        const name = p.product || '', text = (i + 1) + '. ' + name;
+        const url = /aliexpress\.com\/item/.test(p.aliUrl || '') ? p.aliUrl : '';
+        return '<div class="idrow" data-name="' + esc(name) + '" data-cost="' + esc(Number(p.cost) > 0 ? p.cost : '') + '" data-url="' + esc(url) + '">' +
+          '<button class="btn alt vbtn rwab" type="button" data-label="' + esc(text) + '">' + esc(text) + '</button><div class="wa-out" hidden></div></div>';
+      }).join('');
+      out.dataset.loaded = '1';
+      label = 'Hide analysis';
+    }
+  } catch (e) { out.innerHTML = isLimit(e.message) ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not find the products.') + '</div>'; }
+  b.disabled = false; b.textContent = label;
 }
 
 async function doIdentify(b) {
@@ -317,8 +356,8 @@ async function doIdentify(b) {
   b.disabled = true; b.textContent = 'Identifying…';
   out.innerHTML = '<div class="meta">Identifying the product… this can take up to 30 seconds.</div>';
   try {
-    const d = await api('/api/research/identify?id=' + encodeURIComponent(item.dataset.id));
-    if (!d.product) { out.innerHTML = '<div class="meta">' + esc(d.reason || 'No physical product found in this video.') + '</div>'; }
+    const d = await identify(item);
+    if (!d.product) { out.innerHTML = '<div class="meta">' + esc(isLimit(d.reason) ? '' : d.reason || 'No physical product found in this video.') + '</div>'; }
     else {
       const list = (d.products && d.products.length) ? d.products : [d];
       let h = '<div class="meta"><b>' + list.length + ' product' + (list.length === 1 ? '' : 's') + ' found</b></div>';
@@ -332,10 +371,9 @@ async function doIdentify(b) {
           '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button> ' +
           '<button class="chip rwab" type="button">Winning analysis</button><div class="wa-out" hidden></div></div>';
       });
-      if (d.lookupNote && /429|quota|exceeded|limit/i.test(d.lookupNote)) h += '<div class="meta">Limit reached. Real prices are not available right now. Links open a search.</div>';
       out.innerHTML = h;
     }
-  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not identify.') + '</div>'; }
+  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(isLimit(e.message) ? '' : e.message || 'Could not identify.') + '</div>'; }
   b.disabled = false; b.textContent = 'Identify product';
 }
 
@@ -347,13 +385,13 @@ async function doComments(b) {
   try {
     const d = await api('/api/research/video-comments?id=' + encodeURIComponent(item.dataset.id));
     const list = d.comments || [];
-    if (!list.length) out.innerHTML = '<div class="meta">' + esc(d.note || 'No positive comments found on this video.') + '</div>';
+    if (!list.length) out.innerHTML = '<div class="meta">' + esc(isLimit(d.note) ? '' : d.note || 'No positive comments found on this video.') + '</div>';
     else {
       out.innerHTML = '<div class="psc"><div class="psc-t">' + list.length + ' positive comment' + (list.length === 1 ? '' : 's') + (d.read ? ' <small style="color:var(--mute)">out of ' + d.read + ' read</small>' : '') + '</div>' +
         list.map((c) => '<div class="cm"><div>' + esc(c.text) + '</div><small>' + esc(c.author || '') + (c.likes ? ' · ' + c.likes + ' like' + (c.likes === 1 ? '' : 's') : '') + (c.when ? ' · ' + esc(c.when) : '') + '</small></div>').join('') +
         (d.method === 'words' ? '<div class="psc-f">Picked with a simple word check because the AI was busy.</div>' : '') + '</div>';
     }
-  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(e.message || 'Could not load the comments.') + '</div>'; }
+  } catch (e) { out.innerHTML = '<div class="meta" style="color:var(--bad)">' + esc(isLimit(e.message) ? '' : e.message || 'Could not load the comments.') + '</div>'; }
   b.disabled = false; b.textContent = 'Positive comments';
 }
 
@@ -364,7 +402,7 @@ document.addEventListener('click', (e) => {
   const idb = t.closest('.idb'); if (idb) { doIdentify(idb); return; }
   const cmb = t.closest('.cmb'); if (cmb) { doComments(cmb); return; }
   const wab = t.closest('.wab');
-  if (wab) { const it = wab.closest('.item'); waFor(wab, it.querySelector(':scope > div > .wa-out'), 'q=' + encodeURIComponent(it.dataset.prod)); return; }
+  if (wab) { doAll(wab); return; }
   const rw = t.closest('.rwab');
   if (rw) {
     const row = rw.closest('.idrow');
@@ -373,7 +411,12 @@ document.addEventListener('click', (e) => {
     waFor(rw, row.querySelector('.wa-out'), qs); return;
   }
   const wl = t.closest('.wa-limit');
-  if (wl) { const b = wl.closest('.wa-out').parentNode.querySelector(':scope > .wab, :scope > .rwab'); if (b && !b.disabled) { delete b.dataset.loaded; b.click(); } return; }
+  if (wl) {
+    const wo = wl.closest('.wa-out');
+    const b = wo ? wo.parentNode.querySelector(':scope > .rwab') : wl.closest('.item').querySelector('.wab');
+    if (b && !b.disabled) { delete b.dataset.loaded; b.click(); }
+    return;
+  }
   const wc = t.closest('.wa-copy');
   if (wc) { copyText(wc.dataset.t).then(() => flash(wc, 'Copied ✓', wc.dataset.l)).catch(() => flash(wc, 'Copy failed', wc.dataset.l)); return; }
   const cp = t.closest('.cp');

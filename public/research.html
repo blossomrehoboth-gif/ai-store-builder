@@ -224,6 +224,7 @@ function psoCard(j) {
   return '<div class="psc ' + tier + '"><div class="psc-n">' + s + '<small>/10</small></div><div class="psc-t">' + label + '</div><div class="psc-bar">' + bar + '</div>' + why + foot + '</div>';
 }
 
+const isLimit = (m) => /limit|quota|exceeded|429/i.test(String(m || ''));
 async function api(url) {
   const r = await fetch(url);
   const j = await r.json().catch(() => ({}));
@@ -319,7 +320,7 @@ function waRender(d) {
   } else h += '<p class="wa-note">The AI could not write a description this time. Try again in a minute.</p>';
   h += '</div>';
   (d.notes || []).forEach((n) => {
-    if (sup.limited && /limit reached|switched off/i.test(n)) return;
+    if (isLimit(n) || (sup.limited && /switched off/i.test(n))) return;
     h += '<p class="wa-note">' + esc(String(n).replace(/AliExpress\s*/gi, '')) + '</p>';
   });
   return h;
@@ -362,7 +363,7 @@ async function runWa(btn) {
     btn.dataset.loaded = '1';
     btn.textContent = 'Hide analysis';
   } catch (err) {
-    out.innerHTML = /limit|quota|429/i.test(err.message || '') ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
+    out.innerHTML = isLimit(err.message) ? '<button type="button" class="wa-limit">Limit reached · tap to retry</button>' : '<div class="psc bad"><div class="psc-t">Could not analyse this product</div><p class="psc-r">' + esc(err.message || 'Please try again.') + '</p></div>';
     btn.textContent = WA_LABEL;
   }
   btn.disabled = false;
