@@ -36,6 +36,7 @@
   .vact{flex:0 0 100%;display:flex;flex-direction:column;gap:8px}
   .vact .chip{align-self:flex-start}
   .vbtn{width:100%}
+  .limtxt{color:#ff7b7b}
   .id-out .idrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-top:8px;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:12px}
   .id-out .idrow>a{flex:1 1 150px;min-width:0;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
   .id-out .idrow>.meta{flex:1 1 100%;margin:0;order:3}
@@ -368,10 +369,12 @@ async function doIdentify(b) {
       list.forEach((p, i) => {
         const name = p.product || '';
         const url = p.aliUrl || ('https://www.aliexpress.com/wholesale?SearchText=' + encodeURIComponent(name));
-        const price = Number(p.cost) > 0 ? 'Cost ' + vm(p.cost) + (Number(p.sell) > 0 ? ' · Sell ~' + vm(p.sell) : '') : 'Opens a search';
+        const hasCost = Number(p.cost) > 0;
+        const lim = !hasCost && p.lookup !== 'ok' && isLimit(d.lookupNote);
+        const price = hasCost ? 'Cost ' + vm(p.cost) + (Number(p.sell) > 0 ? ' · Sell ~' + vm(p.sell) : '') : (lim ? 'Limit reached, opens a search' : 'Opens a search');
         h += '<div class="idrow" data-name="' + esc(name) + '" data-cost="' + esc(Number(p.cost) > 0 ? p.cost : '') + '" data-url="' + esc(/aliexpress\.com\/item/.test(url) ? url : '') + '">' +
           '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (i + 1) + '. ' + esc(name) + (p.brand ? ' (' + esc(p.brand) + ')' : '') + '</a>' +
-          '<div class="meta">' + esc(price) + '</div>' +
+          '<div class="meta' + (lim ? ' limtxt' : '') + '">' + esc(price) + '</div>' +
           '<button class="chip cp" type="button" data-url="' + esc(url) + '">Copy link</button></div>';
       });
       out.innerHTML = h;
