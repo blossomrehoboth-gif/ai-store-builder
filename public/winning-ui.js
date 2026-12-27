@@ -90,6 +90,8 @@
       '@container wp (min-width:520px){.wp-grid,.wp-calc{grid-template-columns:repeat(3,1fr)}.wp-vids{grid-template-columns:repeat(2,1fr)}}',
       '@container wp (min-width:820px){.wp-grid,.wp-calc{grid-template-columns:repeat(6,1fr)}}',
       '.wp-at{color:var(--mute);font-weight:500;font-size:12px}',
+      '.wp-limitrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 0 10px}',
+      '.wp-limitrow .wp-note{margin:0;flex:1 1 160px}',
       '.wp-more{width:100%;min-height:44px;margin-top:10px}',
       '.wp-more:disabled{opacity:.7;cursor:progress}',
       '@media(prefers-reduced-motion:reduce){.wp-spin{animation-duration:2.5s}}',
@@ -221,7 +223,8 @@
     var g = el('div', 'wp-grid');
     var cost = d.supplier && d.supplier.cost;
     var est = !!(d.supplier && d.supplier.estimated);
-    g.appendChild(stat('Supplier price', cost ? (est ? '~' : '') + money(cost) : 'Not found', est ? 'AI estimate. Open the link to check' : d.supplier && d.supplier.direct ? 'From the supplier' : 'Open the link to check'));
+    var lmt = !!(d.supplier && d.supplier.limited);
+    if (!lmt) g.appendChild(stat('Supplier price', cost ? (est ? '~' : '') + money(cost) : (lmt ? '-' : 'Not found'), est ? 'AI estimate. Open the link to check' : d.supplier && d.supplier.direct ? 'From the supplier' : (lmt ? 'Use Search for supplier below' : 'Open the link to check')));
     g.appendChild(stat('Selling price', d.sell ? (est ? '~' : '') + money(d.sell) : '-', d.sellWhy || (d.sell ? (est ? 'Estimated' : 'Suggested by rule') : 'Type your own in the calculator')));
     g.appendChild(stat('Profit per sale', d.profit ? money(d.profit.profit) : '-', d.profit ? d.profit.margin + '% margin after shipping, fees and ads' : 'Needs a supplier price'));
     if (d.demand) {
@@ -243,16 +246,6 @@
     out.appendChild(calculator(d));
 
     var sup = box('Supplier');
-    if (d.supplier && d.supplier.limited) {
-      var lim = el('div', 'wp-limit');
-      lim.setAttribute('role', 'alert');
-      lim.appendChild(el('div', 'wp-limit-ic', '!'));
-      var lt = el('div', 'wp-limit-tx');
-      lt.appendChild(el('b', '', 'Limit reached'));
-      lt.appendChild(el('span', '', 'The real supplier price is not available right now. Try again later.'));
-      lim.appendChild(lt);
-      sup.appendChild(lim);
-    }
     var sl = el('div', 'wp-links');
     sl.appendChild(anchor(d.supplier.direct ? 'Buy from supplier' : 'Search for supplier', d.supplier.url, 'main'));
     sl.appendChild(copyButton('Copy supplier link', function () { return d.supplier.url; }));
