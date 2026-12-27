@@ -178,6 +178,20 @@ async function api(url) {
   if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
   return j;
 }
+async function runPso(b) {
+  const out = b.parentNode.querySelector('.pso-out');
+  if (!out || b.disabled) return;
+  b.disabled = true;
+  out.innerHTML = '<div class="meta">Asking AI…</div>';
+  try {
+    const j = await api('/api/research/problem?name=' + encodeURIComponent(b.dataset.name));
+    out.innerHTML = psoCard(j);
+    b.dataset.done = '1';
+  } catch (err) {
+    out.innerHTML = '<div class="meta">Could not check this product: ' + esc(err.message || 'Please try again.') + ' Tap Problem-solving to try again.</div>';
+  }
+  b.disabled = false;
+}
 
 
 const num = (n) => Number(n || 0).toLocaleString();
