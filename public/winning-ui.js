@@ -207,6 +207,7 @@
   // ---------- result ----------
   function render(out, d) {
     out.textContent = '';
+    if (d && d.supplier && d.supplier.limited) return; // limit reached: show nothing here, only the red label on the row
 
     var head = box();
     if (d.score != null) {
