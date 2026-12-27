@@ -241,7 +241,7 @@
     var ts = d.trend.status;
     g.appendChild(stat('Trend', ts === 'rising' ? 'Rising ↑' : ts === 'cooling' ? 'Cooling ↓' : ts === 'steady' ? 'Steady →' : 'Unknown', d.trend.why));
     head.appendChild(g);
-    out.appendChild(head);
+    if (!lmt) out.appendChild(head); // when the limit is reached the whole summary box is hidden
 
     out.appendChild(calculator(d));
 
