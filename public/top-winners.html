@@ -37,6 +37,31 @@
   .ads a{display:flex;margin-top:8px}
   #more{width:100%;margin-top:14px}
   #refresh{width:100%;margin-top:8px}
+
+  /* New design */
+  body{-webkit-text-size-adjust:100%}
+  .wrap{padding:0 max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+  h1{font-size:clamp(24px,6vw,34px);letter-spacing:-.02em;line-height:1.2;margin:8px 0}
+  .card{border-radius:16px;padding:16px;background:#171a22;border:1px solid #272c38}
+  #list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}
+  #list>*{margin:0;min-width:0}
+  #progress,#status{background:#171a22;border-left:3px solid #2ecc71;border-radius:8px;padding:12px 14px;font-size:14px}
+  #progress:empty,#status:empty{display:none}
+  a:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  @media (min-width:700px){
+    .wrap{max-width:960px}
+    #list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  }
+  #refresh,#more{display:flex;max-width:360px}
+  @media (max-width:360px){
+    .top img{width:64px;height:64px}
+    .stats{grid-template-columns:1fr}
+    .btns{flex-direction:column}
+  }
+  .busy{display:flex;align-items:center;gap:12px}
+  .busy::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:3px solid #272c38;border-top-color:#2ecc71;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.busy::before{animation-duration:2.4s}}
 </style>
 </head>
 <body>
@@ -246,11 +271,19 @@
     });
   }
   $('refresh').onclick = function () {
-    this.disabled = true; this.textContent = 'Loading…';
+    if (!confirm('Check the products again? This uses more of your limits.')) return;
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('tw:') === 0) localStorage.removeItem(k); }); } catch (e) {}
     location.reload();
   };
   start();
+})();
+</script>
+<script>
+(function () {
+  var box = document.getElementById('progress') || document.getElementById('status');
+  function mark() { box.classList.toggle('busy', /^(Loading|Checking|Looking)/.test(box.textContent)); }
+  new MutationObserver(mark).observe(box, { childList: true, characterData: true, subtree: true });
+  mark();
 })();
 </script>
 </body>
