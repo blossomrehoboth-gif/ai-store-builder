@@ -18,7 +18,7 @@
 <div class="wrap">
   <a href="/dashboard">&larr; Dashboard</a>
   <h1>Price suggestions</h1>
-  <p class="note">Estimates from orders this app received in the last 14 days. Nothing changes until you approve it.</p>
+  <p class="note">Check each price. Tap the button only if you agree. These are estimates from orders this app received in the last 14 days.</p>
   <p class="note" id="status" role="status">Loading…</p>
   <div id="list"></div>
 </div>
@@ -41,7 +41,7 @@
         c.appendChild(el('div', '', 'Price now: $' + x.price.toFixed(2) + (x.suggested != null ? ' → suggested: $' + x.suggested.toFixed(2) : '')));
         c.appendChild(el('p', 'note', x.why));
         if (x.suggested != null) {
-          var b = el('button', '', 'Approve new price'); b.type = 'button';
+          var b = el('button', '', 'Change price in my store'); b.type = 'button';
           b.onclick = function () {
             if (!confirm('Change the price in your Shopify store from $' + x.price.toFixed(2) + ' to $' + x.suggested.toFixed(2) + '?')) return;
             b.disabled = true;
