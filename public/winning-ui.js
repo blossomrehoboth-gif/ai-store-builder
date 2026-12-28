@@ -397,6 +397,22 @@
   }
   function verdictClass(v) { return v === 'Winning' ? 'good' : v === 'Worth testing' ? 'mid' : 'bad'; }
 
+  // What problem the product solves (AI, from the product name only). Used for products found in videos.
+  function problemBox(parent, name) {
+    var b = box('Problem it solves');
+    var t = el('p', 'wp-note', 'Asking AI\u2026');
+    b.appendChild(t);
+    parent.insertBefore(b, parent.firstChild);
+    getJson('/api/research/problem?name=' + encodeURIComponent(name)).then(function (j) {
+      if (j.error) throw new Error(j.error);
+      t.textContent = j.reason || 'The name is too vague to tell what problem it solves.';
+      if (j.score != null) b.appendChild(el('p', 'wp-note', 'Problem-solving score: ' + j.score + ' / 10'));
+      b.appendChild(el('p', 'wp-note', 'AI opinion from the product name only. It did not watch the video.'));
+    }).catch(function (e) {
+      t.textContent = /limit|quota|exceeded|429/i.test(String(e && e.message)) ? 'Limit reached. Try again later.' : 'Could not get a description. Try again later.';
+    });
+  }
+
   // A video can name 20+ products. Each analysis uses YouTube and Gemini quota, so the first AUTO products
   // are analysed right away and the rest only when the seller taps them (or taps "Analyse next 5").
   var AUTO = 2, MAX = 40;
@@ -499,6 +515,7 @@
           }
           limited = false;
           render(row.body, r);
+          problemBox(row.body, p.product);
           if (r.score != null) { row.st.textContent = r.score + ' · ' + vlabel(r.verdict); row.st.className = 'wp-pill ' + verdictClass(r.verdict); }
           else row.st.textContent = 'See details';
           if (rows.length === 1) row.body.hidden = false;
