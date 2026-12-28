@@ -12,12 +12,12 @@ const cents = (n) => Math.round(n * 100) / 100;
 function suggest({ price, cost, sold, ageDays }) {
   if (!(cost > 0) || !(price > 0)) return { price: null, why: 'Supplier cost is unknown.' };
   const floor = floorPrice(cost);
-  if (price < floor) return { price: floor, why: 'The price looks too low to make a profit (estimate).' };
+  if (price < floor) return { price: floor, why: 'You may lose money at this price. Suggested: raise it (estimate).' };
   if (!(ageDays >= WAIT_DAYS)) return { price: null, why: `Wait ${WAIT_DAYS} days after adding or changing a price.` };
   if (sold >= 5) return { price: cents(price * 1.05), why: `${sold} sold in ${WAIT_DAYS} days. Try 5% higher.` };
   if (sold === 0) {
     const lower = Math.max(floor, cents(price * 0.95));
-    if (lower < price) return { price: lower, why: `No sales in ${WAIT_DAYS} days. Try a lower price.` };
+    if (lower < price) return { price: lower, why: `No sales in ${WAIT_DAYS} days. You can try a lower price.` };
     return { price: null, why: 'No sales, but a lower price would risk a loss. Check your ads and photos.' };
   }
   return { price: null, why: `${sold} sold in ${WAIT_DAYS} days. Keep this price.` };
