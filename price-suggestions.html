@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price suggestions</title>
+<style>
+  body{margin:0;background:#0d0f14;color:#eceef4;font:15px/1.5 system-ui,sans-serif}
+  .wrap{max-width:720px;margin:0 auto;padding:0 14px 32px}
+  a{color:#2ecc71;font-weight:700;text-decoration:none;display:inline-block;padding:14px 0}
+  h1{font-size:25px;margin:0 0 4px}
+  .note{color:#8d95a8;font-size:13px}
+  .card{background:#171a22;border:1px solid #272c38;border-radius:14px;padding:14px;margin-top:12px;overflow-wrap:anywhere}
+  button{width:100%;min-height:46px;border:0;border-radius:12px;background:#2ecc71;color:#05210f;font:inherit;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/dashboard">&larr; Dashboard</a>
+  <h1>Price suggestions</h1>
+  <p class="note">Check each price. Tap the button only if you agree. These are estimates from orders this app received in the last 14 days.</p>
+  <p class="note" id="status" role="status">Loading…</p>
+  <div id="list"></div>
+</div>
+<script>
+(function () {
+  var status = document.getElementById('status'), list = document.getElementById('list');
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function api(url, body) {
+    return fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; });
+    });
+  }
+  function load() {
+    status.textContent = 'Loading…'; list.textContent = '';
+    api('/api/price-suggestions').then(function (j) {
+      status.textContent = j.items.length ? '' : 'No published products yet.';
+      j.items.forEach(function (x) {
+        var c = el('div', 'card');
+        c.appendChild(el('b', '', x.title));
+        c.appendChild(el('div', '', 'Price now: $' + x.price.toFixed(2) + (x.suggested != null ? ' → suggested: $' + x.suggested.toFixed(2) : '')));
+        c.appendChild(el('p', 'note', x.why));
+        if (x.suggested != null) {
+          var b = el('button', '', 'Change price in my store'); b.type = 'button';
+          b.onclick = function () {
+            if (!confirm('Change the price in your Shopify store from $' + x.price.toFixed(2) + ' to $' + x.suggested.toFixed(2) + '?')) return;
+            b.disabled = true;
+            api('/api/price-suggestions/apply', { id: x.id, price: x.suggested }).then(load, function (e) { b.disabled = false; alert(e.message); });
+          };
+          c.appendChild(b);
+        }
+        list.appendChild(c);
+      });
+    }).catch(function (e) { status.textContent = e.message; });
+  }
+  load();
+})();
+</script>
+</body>
+</html>
