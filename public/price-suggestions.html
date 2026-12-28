@@ -43,9 +43,8 @@
         if (x.suggested != null) {
           var b = el('button', '', 'Change price in my store'); b.type = 'button';
           b.onclick = function () {
-            if (!confirm('Change the price in your Shopify store from $' + x.price.toFixed(2) + ' to $' + x.suggested.toFixed(2) + '?')) return;
-            b.disabled = true;
-            api('/api/price-suggestions/apply', { id: x.id, price: x.suggested }).then(load, function (e) { b.disabled = false; alert(e.message); });
+            b.disabled = true; b.textContent = 'Loading…';
+            api('/api/price-suggestions/apply', { id: x.id, price: x.suggested }).then(load, function (e) { b.disabled = false; b.textContent = 'Change price in my store'; alert(e.message); });
           };
           c.appendChild(b);
         }
