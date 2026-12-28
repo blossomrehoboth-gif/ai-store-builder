@@ -36,6 +36,7 @@
   .ads{margin-top:8px}
   .ads a{display:flex;margin-top:8px}
   #more{width:100%;margin-top:14px}
+  #refresh{width:100%;margin-top:8px}
 </style>
 </head>
 <body>
@@ -44,6 +45,7 @@
   <h1>Top winners</h1>
   <p class="sub">Best score first, ranked among the products checked so far.</p>
   <p class="note">All scores, labels and profit figures are estimates.</p>
+  <button class="btn" id="refresh" type="button">↻ Refresh</button>
   <div class="limit" id="msg" hidden></div>
   <p class="note" id="progress" role="status">Loading products…</p>
   <div id="list"></div>
@@ -52,7 +54,8 @@
 <script>
 (function () {
   var BATCH = 5, HOUR = 3600000;
-  var queue = [], done = [], total = 0, busy = false;
+  var queue = [], done = [], busy = false;
+  var videos = [], vq = [], seen = {}, videoTurn = false;
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function money(n) { n = Number(n) || 0; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toFixed(2); }
@@ -78,6 +81,10 @@
     try { prefs = JSON.parse(localStorage.getItem('wf_prefs')) || {}; } catch (e) {}
     if (prefs.ship != null && isFinite(prefs.ship)) qs += '&ship=' + encodeURIComponent(prefs.ship);
     if (prefs.adsPct != null && isFinite(prefs.adsPct)) qs += '&adspct=' + encodeURIComponent(prefs.adsPct);
+    if (p.video) {
+      if (p.direct && Number(p.cost) > 0 && p.aliUrl) qs += '&cost=' + encodeURIComponent(p.cost) + '&url=' + encodeURIComponent(p.aliUrl);
+      return '/api/research/winning?' + qs;
+    }
     var id = String(p.pid || '');
     var url = !id ? '' : id.indexOf('ali_') === 0 ? 'https://www.aliexpress.com/item/' + id.slice(4) + '.html' : 'https://cjdropshipping.com/product/p-' + id + '.html';
     var img = String(p.image || ''); if (img.indexOf('//') === 0) img = 'https:' + img;
@@ -115,6 +122,7 @@
       if (d.verdict) sc.appendChild(el('span', 'pill ' + v[0], v[1]));
       info.appendChild(sc);
     } else info.appendChild(el('div', 'note', 'Not enough data for a score.'));
+    if (p.video) info.appendChild(link('From a YouTube video ▶', 'https://www.youtube.com/watch?v=' + encodeURIComponent(p.video), 'note'));
     top.appendChild(info); c.appendChild(top);
 
     var est = !!(d.supplier && d.supplier.estimated);
@@ -154,17 +162,22 @@
 
   function finish() {
     busy = false;
-    $('progress').textContent = 'Checked ' + done.length + ' of ' + total + ' products.';
+    $('progress').textContent = 'Checked ' + done.length + ' products from AliExpress and YouTube.';
     $('more').disabled = false;
-    $('more').hidden = !queue.length;
-    $('more').textContent = 'Check next ' + Math.min(BATCH, queue.length) + ' (' + queue.length + ' left)';
+    $('more').hidden = !queue.length && !vq.length && !videos.length;
+    $('more').textContent = 'Check more products';
   }
 
   // One product at a time, to be gentle on the limits. Stops as soon as a limit is hit.
   function run(n) {
-    if (!n || !queue.length) return finish();
-    var p = queue.shift(), key = analysisUrl(p), hit = cached(key);
-    $('progress').textContent = 'Checking product ' + (done.length + 1) + ' of ' + total + '… up to 40 seconds each.';
+    if (!n) return finish();
+    // take turns: one from AliExpress, one from YouTube
+    var useVideo = !queue.length || (videoTurn && (vq.length || videos.length));
+    if (useVideo && !vq.length) return videos.length ? nextVideo(n) : finish();
+    var from = useVideo ? vq : queue;
+    videoTurn = !useVideo;
+    var p = from.shift(), key = analysisUrl(p), hit = cached(key);
+    $('progress').textContent = 'Checking product ' + (done.length + 1) + '… up to 40 seconds each.';
     var work = hit ? Promise.resolve(hit) : getJson(key).then(function (d) {
       if (d.error || !d.product) throw new Error(d.error || 'Could not analyse this product.');
       if (d.supplier && d.supplier.limited) throw new Error('Limit reached');
@@ -176,7 +189,7 @@
       draw(); run(n - 1);
     }).catch(function (e) {
       if (isLimit(e.message)) {
-        queue.unshift(p);
+        from.unshift(p);
         say('Limit reached. No more products can be checked right now. Try again later.');
         return finish();
       }
@@ -185,23 +198,58 @@
     });
   }
 
+  function limitStop() {
+    say('Limit reached. No more products can be checked right now. Try again later.');
+    finish();
+  }
+
+  // Finds the products in one video, then carries on checking. Takes up to 2 per video.
+  function nextVideo(n) {
+    var v = videos.shift();
+    $('progress').textContent = 'Looking for products in a YouTube video… up to 30 seconds.';
+    getJson('/api/research/identify?id=' + encodeURIComponent(v.id)).then(function (d) {
+      var list = (d.products && d.products.length) ? d.products : [d];
+      list = list.filter(function (x) { return x && x.product && !seen[x.product.toLowerCase()]; }).slice(0, 2);
+      if (!list.length && isLimit(d.reason)) { videos.unshift(v); return limitStop(); }
+      list.forEach(function (x) {
+        seen[x.product.toLowerCase()] = true;
+        vq.push({ name: x.product, cost: x.cost, aliUrl: x.aliUrl, direct: x.direct, video: v.id });
+      });
+      run(n);
+    }).catch(function (e) {
+      if (isLimit(e.message)) { videos.unshift(v); return limitStop(); }
+      say('Some videos could not be read.');
+      run(n);
+    });
+  }
+
+  function fail(message) {
+    $('progress').textContent = '';
+    say(isLimit(message) ? 'Limit reached. Try again later.' : 'Could not load products: ' + message);
+    $('more').hidden = false; $('more').disabled = false; $('more').textContent = 'Try again';
+    $('more').onclick = function () { $('more').hidden = true; $('more').onclick = more; say(''); start(); };
+  }
+
   function more() { if (busy) return; busy = true; say(''); $('more').disabled = true; run(BATCH); }
   $('more').onclick = more;
 
+  // Loads both lists. If one is empty or fails, the other is still used.
   function start() {
     $('progress').textContent = 'Loading products… this can take up to a minute.';
-    getJson('/api/research/trending').then(function (j) {
-      queue = (j.results || []).filter(function (p) { return p && p.name; });
-      total = queue.length;
-      if (!total) { $('progress').textContent = j.message || 'No products found. Try again later.'; return; }
+    var problem = '';
+    function load(url) { return getJson(url).catch(function (e) { problem = e.message; return {}; }); }
+    Promise.all([load('/api/research/trending'), load('/api/research/youtube-viral')]).then(function (r) {
+      queue = (r[0].results || []).filter(function (p) { return p && p.name; });
+      videos = (r[1].videos || []).filter(function (v) { return v && v.id; });
+      if (!queue.length && !videos.length) return fail(problem || r[0].message || r[1].message || 'No products found.');
       more();
-    }).catch(function (e) {
-      $('progress').textContent = '';
-      say(isLimit(e.message) ? 'Limit reached. Try again later.' : 'Could not load products: ' + e.message);
-      $('more').hidden = false; $('more').textContent = 'Try again';
-      $('more').onclick = function () { $('more').hidden = true; $('more').onclick = more; say(''); start(); };
     });
   }
+  $('refresh').onclick = function () {
+    if (!confirm('Check the products again? This uses more of your limits.')) return;
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('tw:') === 0) localStorage.removeItem(k); }); } catch (e) {}
+    location.reload();
+  };
   start();
 })();
 </script>
