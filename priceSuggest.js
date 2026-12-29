@@ -45,7 +45,7 @@ async function build(db, userId) {
       const d = await graphql(shop, token,
         `query($ids: [ID!]!) {
           shop { currencyCode }
-          nodes(ids: $ids) { ... on Product { id createdAt variants(first: 100) { nodes { id price } } } }
+          nodes(ids: $ids) { ... on Product { id createdAt featuredImage { url } variants(first: 100) { nodes { id price } } } }
         }`,
         { ids: part.map(([id]) => id) });
       if (!d?.data?.nodes) throw new Error('Shopify did not answer for ' + shop);
@@ -64,7 +64,7 @@ async function build(db, userId) {
         const s = d.data.shop.currencyCode !== 'USD'
           ? { price: null, why: 'Suggestions only work for stores that use US dollars.' }
           : suggest({ price, cost: Number(info.lastKnownCost), sold, ageDays: (Date.now() - new Date(since).getTime()) / DAY });
-        items.push({ id, shop, title: info.title, price, sold, suggested: s.price, why: s.why, token, info });
+        items.push({ id, shop, image: product.featuredImage?.url || null, title: info.title, price, sold, suggested: s.price, why: s.why, token, info });
       }
     }
   }
