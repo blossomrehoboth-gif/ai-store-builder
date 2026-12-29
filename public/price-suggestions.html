@@ -34,6 +34,7 @@
   .busy::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:3px solid #272c38;border-top-color:#2ecc71;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.busy::before{animation-duration:2.4s}}
+  .photo{width:96px;height:96px;object-fit:cover;border-radius:12px;background:#272c38}
 </style>
 </head>
 <body>
@@ -59,6 +60,7 @@
       status.textContent = j.items.length ? '' : 'No published products yet.';
       j.items.forEach(function (x) {
         var c = el('div', 'card');
+        if (x.image) { var im = el('img', 'photo'); im.src = x.image; im.alt = ''; c.appendChild(im); }
         c.appendChild(el('b', '', x.title));
         c.appendChild(el('div', '', 'Price now: $' + x.price.toFixed(2) + (x.suggested != null ? ' → suggested: $' + x.suggested.toFixed(2) : '')));
         c.appendChild(el('p', 'note', x.why));
