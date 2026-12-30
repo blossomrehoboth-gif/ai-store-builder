@@ -132,8 +132,8 @@
   <div class="grid" id="wf">
     <div class="stat"><a class="view" href="/research.html?saved=1">View ›</a><div class="n">—</div><div class="l">Products saved</div></div>
     <div class="stat"><a class="view" href="/video-research.html?saved=1">View ›</a><div class="n">—</div><div class="l">Videos saved</div></div>
-    <div class="stat"><a class="go" href="/top-winners.html?saved=1">View ›</a><div class="n">★</div><div class="l">Top winners saved</div></div>
-    <div class="stat"><a class="go" href="/price-suggestions.html">View ›</a><div class="n">$</div><div class="l">Price suggestions</div></div>
+    <div class="stat"><a class="go" href="/top-winners.html?saved=1">View ›</a><div class="n" id="winCount">—</div><div class="l">Top winners saved</div></div>
+    <div class="stat"><a class="go" href="/price-suggestions.html">View ›</a><div class="n" id="priceCount">—</div><div class="l">Price suggestions</div></div>
   </div>
 
   <div class="grid" id="stats"></div>
@@ -282,5 +282,20 @@
   load();
 </script>
 <script src="/saved-list.js"></script>
+<script>
+// numbers for the two extra boxes
+(function () {
+  function show(id, url, count) {
+    fetch(url).then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (j) { document.getElementById(id).textContent = count(j.items); }).catch(function () {});
+  }
+  show('winCount', '/api/top-winners', function (items) {
+    return Object.keys(items).filter(function (k) { var d = items[k].d; return items[k].p && d.verdict === 'Winning' && d.score >= 74; }).length;
+  });
+  show('priceCount', '/api/price-suggestions', function (items) {
+    return items.filter(function (x) { return x.suggested != null; }).length;
+  });
+})();
+</script>
 </body>
 </html>
