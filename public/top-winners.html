@@ -122,11 +122,15 @@
     return '/api/research/winning?' + qs;
   }
 
-  function cached(key) {
-    try { var c = JSON.parse(localStorage.getItem('tw:' + key)); if (c && Date.now() - c.at < HOUR) return c; } catch (e) {}
-    return null;
+  var saved = {}; // this account's results, kept in the database
+  function store() {
+    var keys = Object.keys(saved).sort(function (a, b) { return saved[b].at - saved[a].at; });
+    var out = {}, size = 0;
+    keys.forEach(function (k) { size += k.length + JSON.stringify(saved[k]).length; if (size < 80000) out[k] = saved[k]; });
+    return fetch('/api/top-winners', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: out }) }).catch(function () {});
   }
-  function remember(key, d) { try { localStorage.setItem('tw:' + key, JSON.stringify({ at: Date.now(), d: d })); } catch (e) {} }
+  function cached(key) { var c = saved[key]; return c && Date.now() - c.at < HOUR ? c : null; }
+  function remember(key, d, p) { saved[key] = { at: Date.now(), d: d, p: p }; store(); }
 
   function stat(label, value, sub) {
     var s = el('div', 'stat');
@@ -208,7 +212,7 @@
     var work = hit ? Promise.resolve(hit) : getJson(key).then(function (d) {
       if (d.error || !d.product) throw new Error(d.error || 'Could not analyse this product.');
       if (d.supplier && d.supplier.limited) throw new Error('Limit reached');
-      remember(key, d);
+      remember(key, d, p);
       return { at: Date.now(), d: d };
     });
     work.then(function (r) {
@@ -273,10 +277,21 @@
     });
   }
   $('refresh').onclick = function () {
-    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('tw:') === 0) localStorage.removeItem(k); }); } catch (e) {}
-    location.reload();
+    Object.keys(saved).forEach(function (k) { saved[k].at = 0; }); // check again, keep the old list
+    store().then(function () { location.reload(); });
   };
-  start();
+  // remove results the older page saved on the phone
+  try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('tw:') === 0) localStorage.removeItem(k); }); } catch (e) {}
+  $('progress').textContent = 'Loading products…';
+  if (!/[?&]saved=1/.test(location.search)) return getJson('/api/top-winners').then(function (j) { saved = j.items || {}; }).catch(function () {}).then(start);
+  // Saved page: only shows what is in the database. Nothing is checked, so no limit is used.
+  $('refresh').hidden = true;
+  getJson('/api/top-winners').then(function (j) {
+    Object.keys(j.items || {}).forEach(function (k) { var x = j.items[k]; if (x.p) done.push({ p: x.p, d: x.d, at: x.at || Date.now(), open: false }); });
+    draw();
+    if (!done.length) $('list').appendChild(el('p', 'note', 'No winners saved yet.'));
+    $('progress').textContent = '';
+  }).catch(function (e) { $('progress').textContent = ''; say('Could not load saved winners: ' + e.message); });
 })();
 </script>
 <script>
