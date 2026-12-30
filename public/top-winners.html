@@ -154,7 +154,7 @@
     var g = el('div', 'stats');
     g.appendChild(stat('Demand', d.demand ? cap(d.demand.label) : 'Unknown', d.demand ? d.demand.score + ' / 100, estimate' : 'Not enough data'));
     var t = d.trend && d.trend.status;
-    g.appendChild(stat('Trend', t === 'rising' ? 'Rising ↑' : t === 'cooling' ? 'Cooling ↓' : t === 'steady' ? 'Steady →' : 'Unknown', 'Estimate'));
+    if (t === 'rising' || t === 'cooling' || t === 'steady') g.appendChild(stat('Trend', t === 'rising' ? 'Rising ↑' : t === 'cooling' ? 'Cooling ↓' : t === 'steady' ? 'Steady →' : 'Unknown', 'Estimate'));
     g.appendChild(stat('Competition', cap(d.competition && d.competition.level), 'Estimate'));
     g.appendChild(stat('Profit per sale', d.profit ? money(d.profit.profit) : '-',
       d.profit ? 'Estimate after shipping, fees and ads' + (est ? '. Prices are AI estimates' : '') : 'Needs a supplier price'));
@@ -189,7 +189,7 @@
 
   function finish() {
     busy = false;
-    $('progress').textContent = 'Checked ' + done.length + ' products from AliExpress and YouTube.';
+    $('progress').textContent = 'Checked ' + done.length + ' products.';
     $('more').disabled = false;
     $('more').hidden = !queue.length && !vq.length && !videos.length;
     $('more').textContent = 'Check more products';
