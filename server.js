@@ -655,6 +655,18 @@ app.get('/api/dashboard', requireUser, async (req, res) => {
 });
 // ---------- end seller dashboard ----------
 
+// Top winners results, saved per account.
+app.get('/api/top-winners', requireUser, async (req, res) => {
+  try { res.json({ items: await db.getTopWinners(req.user.id) }); }
+  catch (e) { console.error('top winners load:', e.message); res.status(500).json({ error: 'Could not load saved results.' }); }
+});
+app.post('/api/top-winners', requireUser, async (req, res) => {
+  const items = req.body && req.body.items;
+  if (!items || typeof items !== 'object' || Array.isArray(items)) return res.status(400).json({ error: 'Nothing to save.' });
+  try { await db.saveTopWinners(req.user.id, items); res.json({ ok: true }); }
+  catch (e) { console.error('top winners save:', e.message); res.status(500).json({ error: 'Could not save results.' }); }
+});
+
 app.get('/api/orders', requireUser, async (req, res) => {
   res.json({ orders: await db.getOrders(req.user.id) });
 });

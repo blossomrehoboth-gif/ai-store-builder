@@ -14,6 +14,16 @@ const pool = new Pool(poolConfig);
 
 const q = (text, params) => pool.query(text, params);
 
+async function getTopWinners(userId) {
+  const r = await q('SELECT data FROM sb_top_winners WHERE user_id = $1', [userId]);
+  return r.rows[0] ? r.rows[0].data : {};
+}
+
+async function saveTopWinners(userId, data) {
+  await q(`INSERT INTO sb_top_winners (user_id, data) VALUES ($1, $2)
+    ON CONFLICT (user_id) DO UPDATE SET data = $2, updated_at = now()`, [userId, JSON.stringify(data)]);
+}
+
 async function initDb() {
   await q(`CREATE TABLE IF NOT EXISTS sb_users (
     id SERIAL PRIMARY KEY,
@@ -22,6 +32,11 @@ async function initDb() {
     name TEXT,
     cj_api_key_enc TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS sb_top_winners (
+    user_id INTEGER PRIMARY KEY REFERENCES sb_users(id) ON DELETE CASCADE,
+    data JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`);
   await q(`CREATE TABLE IF NOT EXISTS sb_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -378,6 +393,8 @@ async function deleteShopData(shop) {
 }
 
 module.exports = {
+  getTopWinners,
+  saveTopWinners,
   initDb,
   upsertGoogleUser,
   createSession,
