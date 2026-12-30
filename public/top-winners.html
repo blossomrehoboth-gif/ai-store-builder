@@ -180,7 +180,9 @@
   function draw() {
     done.sort(function (a, b) { return (b.d.score == null ? -1 : b.d.score) - (a.d.score == null ? -1 : a.d.score); });
     $('list').textContent = '';
-    done.forEach(function (item, i) { $('list').appendChild(card(item, i + 1)); });
+    var wins = done.filter(function (item) { return item.d.verdict === 'Winning' && item.d.score >= 74; });
+    wins.forEach(function (item, i) { $('list').appendChild(card(item, i + 1)); });
+    if (done.length && !wins.length) $('list').appendChild(el('p', 'note', 'No winners found yet.'));
   }
 
   function say(text) { $('msg').textContent = text; $('msg').hidden = !text; }
